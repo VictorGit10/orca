@@ -1,11 +1,31 @@
 import { describe, it, expect } from 'vitest';
-import { BRL, mLeft, calcSpent, calcTotFix, calcTotInst, calcTotInc, calcSumGoals, calcSaldo, calcTotPendRecv, calcMonthTotal, histFromSnaps, mergeHist, prevYM, pickBaseline } from '../utils.js';
+import {
+  BRL, mLeft, calcSpent, calcTotFix, calcTotInst, calcTotInc, calcSumGoals, calcSaldo,
+  calcTotPendRecv, calcMonthTotal, calcMonthRecurring, calcExtraTotal, calcUnalloc,
+  effectiveObjMonthly, calcInstMonth, monthsToGoal, quantile, buildSpendIndex, monthShareAtDay, catBaseline,
+  ticketStats, unitsLeft, daysLeftInMonth, projectByPace, projectLinear, histFromSnaps,
+  mergeHist, prevYM, pickBaseline, needsCatMigration,
+} from '../utils.js';
 
 describe('BRL', () => {
   it('formats 0', () => expect(BRL(0)).toMatch(/0,00/));
   it('formats positive value', () => expect(BRL(1234.56)).toMatch(/1\.234,56/));
   it('formats null/undefined as 0', () => expect(BRL(null)).toMatch(/0,00/));
   it('formats negative value', () => expect(BRL(-50)).toContain('-'));
+});
+
+describe('needsCatMigration', () => {
+  it('detects the old name, ignoring case and spaces', () => {
+    expect(needsCatMigration([{ id: 1, name: ' Uber ' }], 1, 'Uber')).toBe(true);
+  });
+
+  it('returns false when the category was already renamed', () => {
+    expect(needsCatMigration([{ id: 1, name: 'Transporte' }], 1, 'Uber')).toBe(false);
+  });
+
+  it('returns false for a missing category', () => {
+    expect(needsCatMigration([], 1, 'Uber')).toBe(false);
+  });
 });
 
 describe('mLeft', () => {
@@ -391,5 +411,126 @@ describe('pickBaseline', () => {
     expect(escolhido.device_ts).toBe(200);
   });
 
+  it('prefere snapshot de schemaVersion mais alta', () => {
+    const novo = { device_ts: 100, payload: { schemaVersion: 2, txs: [{ id: 1 }] } };
+    const antigo = { device_ts: 300, payload: { txs: [{ id: 1 }, { id: 2 }] } };
+    expect(pickBaseline([antigo, novo]).payload.schemaVersion).toBe(2);
+  });
+
   it('handles empty input', () => expect(pickBaseline([])).toBe(null));
+});
+
+const sampleTxs = [
+  { id: 't1', dt: '2026-05-01', cat: 1, val: 10, reemb: false, extra: false },
+  { id: 't2', dt: '2026-05-02', cat: 1, val: 20, extra: true },
+  { id: 't3', dt: '2026-05-03', cat: 1, val: 30, reemb: true },
+  { id: 't4', dt: '2026-05-04', cat: -1, val: 40 },
+  { id: 't5', dt: '2026-05-05', cat: 2, val: 50 },
+  { id: 't6', dt: '2026-06-01', cat: 1, val: 60 },
+];
+
+describe('extraordinário e visões de gasto', () => {
+  const cats = [{ id: 1, goal: 100 }, { id: 2, goal: 100 }];
+
+  it('calcSpent ignora extraordinários, reembolsáveis e investimento', () => {
+    const spent = calcSpent(sampleTxs, cats, 4, 2026);
+    expect(spent[1]).toBe(10);
+    expect(spent[2]).toBe(50);
+  });
+
+  it('calcMonthTotal inclui extraordinários (caixa), mas não reembolso/investimento', () => {
+    expect(calcMonthTotal(sampleTxs, 4, 2026)).toBe(80);
+  });
+
+  it('calcMonthRecurring remove extraordinários', () => {
+    expect(calcMonthRecurring(sampleTxs, 4, 2026)).toBe(60);
+  });
+
+  it('calcExtraTotal soma só extraordinários do mês', () => {
+    expect(calcExtraTotal(sampleTxs, 4, 2026)).toBe(20);
+    expect(calcExtraTotal(sampleTxs, 5, 2026)).toBe(0);
+  });
+});
+
+describe('objetivos e alocação', () => {
+  it('calcSaldo subtrai o pote de objetivos', () => {
+    expect(calcSaldo(1000, 500, 200, 100, 50, 0, 0, 75)).toBe(1075);
+    expect(calcSaldo(1000, 500, 200, 100, 50, 0, 0)).toBe(1150);
+  });
+
+  it('calcUnalloc desconta metas, investimento e aportes de objetivos', () => {
+    const cats = [{ id: 1, goal: 300 }, { id: 2, goal: 200 }];
+    expect(calcUnalloc(1000, cats, 100, 50)).toBe(350);
+  });
+
+  it('calcInstMonth conta só parcelas ativas no mês', () => {
+    const inst = [
+      { pm: 50, end: '2026-05' },
+      { pm: 30, end: '2026-04' },
+      { pm: 20, end: '2026-06', start: '2026-06' },
+    ];
+    expect(calcInstMonth(inst, '2026-05')).toBe(50);
+    expect(calcInstMonth(inst, '2026-06')).toBe(20);
+  });
+
+  it('effectiveObjMonthly não conta aporte já pago no mês nem objetivo atingido', () => {
+    const objs = [
+      { target: 1000, saved: 100, monthly: 100, paidYm: '2026-11' },
+      { target: 1000, saved: 100, monthly: 200 },
+      { target: 500, saved: 500, monthly: 50 },
+    ];
+    expect(effectiveObjMonthly(objs, '2026-11')).toBe(200);
+    expect(effectiveObjMonthly(objs, '2026-12')).toBe(300);
+  });
+
+  it('monthsToGoal calcula meses e lida com aporte zero', () => {
+    expect(monthsToGoal(1000, 400, 200)).toBe(3);
+    expect(monthsToGoal(1000, 400, 0)).toBe(null);
+    expect(monthsToGoal(1000, 1000, 200)).toBe(0);
+  });
+});
+
+describe('projeções e ticket', () => {
+  it('quantile interpola e lida com vazio', () => {
+    expect(quantile([1, 2, 3, 4], 0.5)).toBe(2.5);
+    expect(quantile([], 0.5)).toBe(null);
+  });
+
+  it('buildSpendIndex e monthShareAtDay calculam a curva do mês', () => {
+    const index = buildSpendIndex(sampleTxs);
+    expect(index['2026-05'].total).toBe(60);
+    expect(index['2026-05'].byCat[1]).toBe(10);
+    expect(index['2026-05'].byCat[2]).toBe(50);
+    expect(monthShareAtDay(index, '2026-05', 1)).toBeCloseTo(10 / 60);
+    expect(monthShareAtDay(index, '2026-05', 5)).toBe(1);
+    expect(monthShareAtDay(index, '2026-05', 1, 2)).toBe(0);
+  });
+
+  it('catBaseline usa a mediana dos meses fechados', () => {
+    const index = buildSpendIndex([
+      { dt: '2026-04-01', cat: 1, val: 10 },
+      { dt: '2026-05-01', cat: 1, val: 30 },
+      { dt: '2026-05-02', cat: 1, val: 50 },
+    ]);
+    expect(catBaseline(index, ['2026-04', '2026-05'], 1)).toBe(45);
+  });
+
+  it('ticketStats ignora extras/reembolsáveis e calcula mediana', () => {
+    const stats = ticketStats(sampleTxs.filter(t => t.dt.startsWith('2026-05')), 1);
+    expect(stats.count).toBe(1);
+    expect(stats.median).toBe(10);
+  });
+
+  it('unitsLeft usa o ticket mediano e nunca fica negativo', () => {
+    expect(unitsLeft(100, 40, 10)).toBe(6);
+    expect(unitsLeft(100, 120, 10)).toBe(0);
+    expect(unitsLeft(100, 40, 0)).toBe(null);
+  });
+
+  it('daysLeftInMonth e projeções', () => {
+    expect(daysLeftInMonth('2026-05', 10)).toBe(22);
+    expect(projectByPace(60, 0.5)).toBe(120);
+    expect(projectByPace(60, 0.05)).toBe(null);
+    expect(projectLinear(60, 10, '2026-05')).toBe(186);
+  });
 });

@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { SEED } from '../seed.js';
-import { calcSpent, calcTotFix, calcTotInst, calcTotInc, calcSumGoals, calcSaldo, calcTotPendRecv, nowYM, histFromSnaps, mergeHist, pickBaseline } from '../utils.js';
+import { calcSpent, calcTotFix, calcTotInst, calcTotInc, calcSumGoals, calcSaldo, calcTotPendRecv, calcMonthTotal, nowYM, SCHEMA_VERSION, histFromSnaps, mergeHist, pickBaseline, needsCatMigration, effectiveObjMonthly } from '../utils.js';
 import { supabase, supabaseReady } from '../lib/supabase.js';
 import { STORAGE_KEY, QUEUE_KEY, CLIENT_ID, FAMILY_ID, applyRollover, reduceD } from '../store/reducer.js';
 
@@ -9,9 +9,9 @@ let isSyncing = false;
 function loadData() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return applyRollover(JSON.parse(raw));
+    if (raw) return { ...applyRollover(JSON.parse(raw)), schemaVersion: SCHEMA_VERSION };
   } catch { /* ignore corrupt data */ }
-  return applyRollover(SEED);
+  return { ...applyRollover(SEED), schemaVersion: SCHEMA_VERSION };
 }
 
 function saveData(data) {
@@ -36,7 +36,11 @@ export function useAppData() {
   const totInc = useMemo(() => calcTotInc(D.inc), [D.inc]);
   const sumGoals = useMemo(() => calcSumGoals(D.cats), [D.cats]);
   const totPendRecv = useMemo(() => calcTotPendRecv(D.recv, cm, ca), [D.recv, cm, ca]);
-  const saldo = useMemo(() => calcSaldo(D.bal, totInc, totFix, D.res, totInst, D.investAcumulado || 0, totPendRecv), [D.bal, totInc, totFix, D.res, totInst, D.investAcumulado, totPendRecv]);
+  const objsSaved = useMemo(() => (D.objs || []).reduce((s, o) => s + (Number(o.saved) || 0), 0), [D.objs]);
+  const currentYM = nowYM();
+  const objsMonthly = useMemo(() => effectiveObjMonthly(D.objs, currentYM), [D.objs, currentYM]);
+  const monthTotal = useMemo(() => calcMonthTotal(D.txs, cm, ca), [D.txs, cm, ca]);
+  const saldo = useMemo(() => calcSaldo(D.bal, totInc, totFix, D.res, totInst, D.investAcumulado || 0, totPendRecv, objsSaved), [D.bal, totInc, totFix, D.res, totInst, D.investAcumulado, totPendRecv, objsSaved]);
 
   const triggerSync = useCallback(async () => {
     if (!supabaseReady) return;
@@ -91,7 +95,7 @@ export function useAppData() {
   }, []);
 
   const dispatch = useCallback((action) => {
-    if (['ADD_TX', 'ADD_INC', 'ADD_FIX', 'ADD_INST', 'ADD_RECV'].includes(action.type)) {
+    if (['ADD_TX', 'ADD_INC', 'ADD_FIX', 'ADD_INST', 'ADD_RECV', 'ADD_OBJ'].includes(action.type)) {
        if (!action.payload.id) action.payload.id = crypto.randomUUID();
     }
     setD(prev => reduceD(prev, action));
@@ -115,6 +119,14 @@ export function useAppData() {
 
     triggerSync();
   }, [triggerSync]);
+
+  // Migração única: a categoria 1 nasceu como "Uber" no import da planilha.
+  // Agora ela é "Transporte"; o evento fica no log e renomeia nos outros aparelhos.
+  useEffect(() => {
+    if (needsCatMigration(D.cats, 1, 'Uber')) {
+      dispatch({ type: 'MIG_RENAME_CAT', payload: { id: 1, from: 'Uber', name: 'Transporte' } });
+    }
+  }, [D.cats, dispatch]);
 
   useEffect(() => {
      async function catchUp() {
@@ -190,7 +202,7 @@ export function useAppData() {
                      client_id: CLIENT_ID,
                      family_id: FAMILY_ID,
                      event_type: 'SNAPSHOT_MONTHLY',
-                     payload: baseD,
+                     payload: { ...baseD, schemaVersion: SCHEMA_VERSION },
                      device_ts: Date.now(),
                  };
                  const currentQ = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
@@ -241,5 +253,5 @@ export function useAppData() {
      };
   }, []);
 
-  return { D, dispatch, spent, totFix, totInst, totInc, sumGoals, saldo, totPendRecv, syncStatus, queueCount };
+  return { D, dispatch, spent, totFix, totInst, totInc, sumGoals, saldo, totPendRecv, monthTotal, objsSaved, objsMonthly, syncStatus, queueCount };
 }

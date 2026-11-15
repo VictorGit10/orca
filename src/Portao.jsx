@@ -5,10 +5,14 @@ import { supabase, supabaseReady } from './lib/supabase.js';
 import { QUEUE_KEY } from './store/reducer.js';
 
 // Portão do app: só mostra o Orça para quem entrou com e-mail + código e tem
-// acesso à família. Endereços antigos (Netlify) enviam o que falta e mandam
-// para o endereço novo.
-const NOVO_ENDERECO = 'https://orca-victor.github.io/';
-const HOSTS_ATUAIS = ['orca-victor.github.io', 'localhost', '127.0.0.1'];
+// acesso à família. Endereços antigos enviam o que falta e mandam para o
+// endereço novo. Os padrões são os do autor; uma cópia própria pode definir
+// VITE_ORCA_HOSTS (domínio) e VITE_ORCA_NOVO_ENDERECO (vazio desliga o aviso).
+const NOVO_ENDERECO = import.meta.env.VITE_ORCA_NOVO_ENDERECO ?? 'https://orca-victor.github.io/';
+const HOSTS_ATUAIS = [...new Set([
+  'orca-victor.github.io', 'localhost', '127.0.0.1',
+  ...(import.meta.env.VITE_ORCA_HOSTS || '').split(',').map(h => h.trim()).filter(Boolean),
+])];
 const CHAVE_EMAIL = 'orca.email';
 
 const caixa = { minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: P.bg, padding: 24, fontFamily: 'Manrope, system-ui, sans-serif', color: P.text };
@@ -142,7 +146,7 @@ function Mudou() {
 }
 
 export default function Portao() {
-  const enderecoAntigo = supabaseReady && typeof location !== 'undefined' && !HOSTS_ATUAIS.includes(location.hostname);
+  const enderecoAntigo = supabaseReady && !!NOVO_ENDERECO && typeof location !== 'undefined' && !HOSTS_ATUAIS.includes(location.hostname);
   const [estado, setEstado] = useState({ fase: 'carregando', email: '' });
 
   useEffect(() => {

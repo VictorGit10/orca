@@ -295,6 +295,45 @@ describe('reduceD — UPD_GOALS', () => {
   });
 });
 
+describe('reduceD — REN_CAT', () => {
+  it('renames a category by id and preserves its goal', () => {
+    const state = {
+      ...baseState(),
+      cats: [{ id: 1, name: 'Uber', goal: 325, hue: '#3b82f6' }],
+    };
+    const next = reduceD(state, { type: 'REN_CAT', payload: { id: 1, name: 'Transporte' } });
+    expect(next.cats[0].name).toBe('Transporte');
+    expect(next.cats[0].goal).toBe(325);
+  });
+
+  it('ignores a rename without a name', () => {
+    const state = baseState();
+    const next = reduceD(state, { type: 'REN_CAT', payload: { id: 1 } });
+    expect(next).toEqual(state);
+  });
+});
+
+describe('reduceD — MIG_RENAME_CAT', () => {
+  it('renames only when the current name still matches the old name', () => {
+    const state = {
+      ...baseState(),
+      cats: [{ id: 1, name: 'Uber', goal: 325, hue: '#3b82f6' }],
+    };
+    const next = reduceD(state, { type: 'MIG_RENAME_CAT', payload: { id: 1, from: 'Uber', name: 'Transporte' } });
+    expect(next.cats[0].name).toBe('Transporte');
+    expect(next.cats[0].goal).toBe(325);
+  });
+
+  it('does not undo a newer name on replay', () => {
+    const state = {
+      ...baseState(),
+      cats: [{ id: 1, name: 'Transporte', goal: 325, hue: '#3b82f6' }],
+    };
+    const next = reduceD(state, { type: 'MIG_RENAME_CAT', payload: { id: 1, from: 'Uber', name: 'Transporte' } });
+    expect(next).toBe(state);
+  });
+});
+
 describe('reduceD — SNAPSHOT_MONTHLY', () => {
   it('replaces state with payload', () => {
     const state = baseState();
@@ -359,5 +398,88 @@ describe('applyRollover — histórico mensal e calculadora', () => {
   it('keeps hist when no rollover is due', () => {
     const state = { ...baseState(), lastMonth: nowYM(), hist: [{ m: '2026-05', cats: {}, res: 1, bal: 0, inv: 0 }] };
     expect(applyRollover(state)).toBe(state);
+  });
+});
+
+describe('reduceD — flag extraordinário', () => {
+  it('grava extra=true e default false', () => {
+    const a = reduceD(baseState(), { type: 'ADD_TX', payload: { dt: '2026-05-01', cat: 1, val: '50', note: 'Viagem', extra: true } });
+    expect(a.txs[0].extra).toBe(true);
+    const b = reduceD(baseState(), { type: 'ADD_TX', payload: { dt: '2026-05-01', cat: 1, val: '50' } });
+    expect(b.txs[0].extra).toBe(false);
+  });
+
+  it('UPD_TX sem o campo preserva a flag antiga', () => {
+    const state = { ...baseState(), txs: [{ id: 'tx1', dt: '2026-05-01', cat: 1, val: 50, note: '', reemb: false, extra: true }] };
+    const next = reduceD(state, { type: 'UPD_TX', payload: { id: 'tx1', dt: '2026-05-02', cat: 1, val: '60', note: 'editado' } });
+    expect(next.txs[0].extra).toBe(true);
+    expect(next.txs[0].val).toBe(60);
+  });
+
+  it('UPD_TX pode desmarcar a flag', () => {
+    const state = { ...baseState(), txs: [{ id: 'tx1', dt: '2026-05-01', cat: 1, val: 50, note: '', reemb: false, extra: true }] };
+    const next = reduceD(state, { type: 'UPD_TX', payload: { id: 'tx1', dt: '2026-05-01', cat: 1, val: '50', note: '', extra: false } });
+    expect(next.txs[0].extra).toBe(false);
+  });
+});
+
+describe('reduceD — objetivos', () => {
+  const withObj = () => ({ ...baseState(), objs: [{ id: 'o1', name: 'TV', target: 1000, saved: 100, monthly: 100 }] });
+
+  it('adiciona objetivo com defaults', () => {
+    const next = reduceD(withObj(), { type: 'ADD_OBJ', payload: { id: 'o2', name: 'Viagem' } });
+    expect(next.objs).toHaveLength(2);
+    expect(next.objs[1]).toMatchObject({ id: 'o2', name: 'Viagem', target: 0, saved: 0, monthly: 0 });
+  });
+
+  it('atualiza campos parciais sem apagar os demais', () => {
+    const next = reduceD(withObj(), { type: 'UPD_OBJ', payload: { id: 'o1', monthly: 250 } });
+    expect(next.objs[0].monthly).toBe(250);
+    expect(next.objs[0].saved).toBe(100);
+    expect(next.objs[0].target).toBe(1000);
+  });
+
+  it('não deixa salvar acima do alvo', () => {
+    const next = reduceD(withObj(), { type: 'UPD_OBJ', payload: { id: 'o1', saved: 1500 } });
+    expect(next.objs[0].saved).toBe(1000);
+  });
+
+  it('exclui objetivo e ignora id inexistente', () => {
+    const next = reduceD(withObj(), { type: 'DEL_OBJ', payload: 'o1' });
+    expect(next.objs).toHaveLength(0);
+    const same = withObj();
+    expect(reduceD(same, { type: 'DEL_OBJ', payload: 'nope' })).toBe(same);
+  });
+});
+
+describe('applyRollover — objetivos e totais históricos', () => {
+  it('acumula aporte e encerra ao atingir o alvo, preservando excedente antigo', () => {
+    const state = {
+      ...baseState(),
+      lastMonth: '2000-01',
+      objs: [{ id: 'o1', name: 'TV', target: 1000, saved: 950, monthly: 100 }],
+    };
+    const next = applyRollover(state);
+    expect(next.objs[0].saved).toBe(1050);
+    expect(next.objs[0].monthly).toBe(0);
+  });
+
+  it('não credita de novo um aporte já pago no mês que fechou', () => {
+    const state = {
+      ...baseState(),
+      lastMonth: '2026-05',
+      objs: [{ id: 'o1', name: 'TV', target: 1000, saved: 300, monthly: 100, paidYm: '2026-05' }],
+    };
+    const next = applyRollover(state);
+    expect(next.objs[0].saved).toBe(300);
+    expect(next.objs[0].paidYm).toBe(null);
+  });
+
+  it('grava fixos, parcela do mês e entradas no histórico', () => {
+    const next = applyRollover({ ...baseState(), lastMonth: '2000-01' });
+    const rec = next.hist.at(-1);
+    expect(rec.fixTot).toBe(1500);
+    expect(rec.instMonth).toBe(200);
+    expect(rec.incTot).toBe(5000);
   });
 });

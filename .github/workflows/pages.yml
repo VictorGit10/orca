@@ -4,8 +4,9 @@
 # workflow). É de propósito: assim um push nunca publica nada sem querer.
 #
 # O build sai em modo OFFLINE (sem as variáveis VITE_SUPABASE_*), que é o certo
-# para uma URL pública — o family_id ficaria visível no bundle para quem
-# abrisse o site. Para uso pessoal com sincronização, builde na sua máquina.
+# para a DEMO pública: sem banco, sem login, com dados de exemplo.
+# A instância pessoal com login é publicada por scripts/publicar-pages.sh, em
+# outro repositório de site; não use este workflow para ela.
 #
 # Antes do primeiro uso: Settings -> Pages -> Source = GitHub Actions.
 name: Deploy no GitHub Pages

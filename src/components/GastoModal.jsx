@@ -1,6 +1,8 @@
 import { P } from '../palette.js';
 
 export function GastoModal({ D, form, setForm, onSave, onClose, isInvestGasto, editMode }) {
+  const valor = parseFloat(String(form.val).replace(',', '.'));
+  const valido = Number.isFinite(valor) && valor > 0;
 
   return (<div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.5)', zIndex: 50, display: 'flex', alignItems: 'flex-end' }} onClick={onClose}>
     <div onClick={e => e.stopPropagation()} className="slide-up" style={{ background: P.bg, borderRadius: '22px 22px 0 0', width: '100%', padding: '8px 20px 32px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 -4px 20px rgba(0,0,0,.08)' }}>
@@ -20,7 +22,7 @@ export function GastoModal({ D, form, setForm, onSave, onClose, isInvestGasto, e
         <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: P.dim, marginBottom: 16 }}>Valor do Gasto</div>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, borderBottom: `1px solid ${P.bd}`, paddingBottom: 12, width: '100%', maxWidth: 280, justifyContent: 'center' }}>
           <span style={{ fontSize: 24, fontWeight: 600, color: P.dim, letterSpacing: '-0.02em' }}>R$</span>
-          <input autoFocus type="number" inputMode="decimal" placeholder="0,00" value={form.val} onChange={e => setForm(f => ({ ...f, val: e.target.value }))} style={{ background: 'transparent', border: 'none', textAlign: 'center', fontSize: 56, fontWeight: 800, color: form.val ? P.text : P.bd2, letterSpacing: '-0.04em', width: '100%', outline: 'none', fontVariantNumeric: 'tabular-nums' }} />
+          <input autoFocus type="number" inputMode="decimal" min="0" step="0.01" placeholder="0,00" value={form.val} onChange={e => setForm(f => ({ ...f, val: e.target.value }))} style={{ background: 'transparent', border: 'none', textAlign: 'center', fontSize: 56, fontWeight: 800, color: valido ? P.text : P.bd2, letterSpacing: '-0.04em', width: '100%', outline: 'none', fontVariantNumeric: 'tabular-nums' }} />
         </div>
       </div>
 
@@ -35,8 +37,18 @@ export function GastoModal({ D, form, setForm, onSave, onClose, isInvestGasto, e
             <span style={{ fontWeight: 700, fontSize: 14, color: P.text }}>Reembolsável?</span>
             {form.reemb && <span style={{ fontSize: 12, color: P.dim, marginTop: 2 }}>Não contará na meta da categoria</span>}
           </div>
-          <div onClick={() => setForm(f => ({ ...f, reemb: !f.reemb }))} style={{ width: 44, height: 24, borderRadius: 12, background: form.reemb ? P.ab : '#e2e8f0', display: 'flex', alignItems: 'center', padding: 2, cursor: 'pointer', transition: 'background .3s' }}>
+          <div role="switch" aria-checked={!!form.reemb} aria-label="Reembolsável" tabIndex={0} onClick={() => setForm(f => ({ ...f, reemb: !f.reemb }))} onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); setForm(f => ({ ...f, reemb: !f.reemb })); } }} style={{ width: 44, height: 24, borderRadius: 12, background: form.reemb ? P.ab : '#e2e8f0', display: 'flex', alignItems: 'center', padding: 2, cursor: 'pointer', transition: 'background .3s' }}>
             <div style={{ width: 20, height: 20, borderRadius: '50%', background: '#fff', transform: form.reemb ? 'translateX(20px)' : 'translateX(0)', transition: 'transform .3s', boxShadow: '0 2px 4px rgba(0,0,0,.1)' }} />
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28, padding: '12px 16px', background: form.extra ? `${P.inv}12` : P.card, borderRadius: 12, border: 'none' }}>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            <span style={{ fontWeight: 700, fontSize: 14, color: P.text }}>Extraordinário?</span>
+            {form.extra && <span style={{ fontSize: 12, color: P.dim, marginTop: 2 }}>Sai do caixa, mas não distorce metas e médias</span>}
+          </div>
+          <div role="switch" aria-checked={!!form.extra} aria-label="Extraordinário" tabIndex={0} onClick={() => setForm(f => ({ ...f, extra: !f.extra }))} onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); setForm(f => ({ ...f, extra: !f.extra })); } }} style={{ width: 44, height: 24, borderRadius: 12, background: form.extra ? P.inv : '#e2e8f0', display: 'flex', alignItems: 'center', padding: 2, cursor: 'pointer', transition: 'background .3s' }}>
+            <div style={{ width: 20, height: 20, borderRadius: '50%', background: '#fff', transform: form.extra ? 'translateX(20px)' : 'translateX(0)', transition: 'transform .3s', boxShadow: '0 2px 4px rgba(0,0,0,.1)' }} />
           </div>
         </div>
       </>}
@@ -46,8 +58,8 @@ export function GastoModal({ D, form, setForm, onSave, onClose, isInvestGasto, e
       <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: P.dim, marginBottom: 8 }}>Observação (opcional)</div>
       <input type="text" placeholder="Ex: Almoço com amigos..." value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} style={{ width: '100%', background: 'transparent', border: 'none', borderBottom: `2px solid ${P.bd}33`, borderRadius: 0, padding: '12px 14px', color: P.text, fontSize: 15, marginBottom: 24, outline: 'none', transition: 'border-bottom .2s' }} onFocus={e => e.target.style.borderBottom = `2px solid ${P.ab}`} onBlur={e => e.target.style.borderBottom = `2px solid ${P.bd}33`} />
 
-      <button onClick={onSave} style={{ width: '100%', border: 'none', borderRadius: 8, background: form.val ? P.gb : P.bd2, color: form.val ? '#fff' : '#fff', padding: 18, cursor: form.val ? 'pointer' : 'default', fontWeight: 800, fontSize: 16, transition: 'all .2s', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-        {editMode ? 'Editar Registro' : 'Confirmar Registro'} {form.val && <span className="material-symbols-outlined" style={{ fontSize: 20 }}>check_circle</span>}
+      <button onClick={onSave} disabled={!valido} style={{ width: '100%', border: 'none', borderRadius: 8, background: valido ? P.gb : P.bd2, color: '#fff', padding: 18, cursor: valido ? 'pointer' : 'default', fontWeight: 800, fontSize: 16, transition: 'all .2s', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+        {editMode ? 'Editar Registro' : 'Confirmar Registro'} {valido && <span className="material-symbols-outlined" style={{ fontSize: 20 }}>check_circle</span>}
       </button>
     </div>
   </div>);

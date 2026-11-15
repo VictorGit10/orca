@@ -14,13 +14,13 @@ function dayLabel(dt) {
 
 export function HistTab({ D, dispatch, onEditTx, selCat, setSelCat }) {
   const months = useMemo(() => {
-    const s = new Set(D.txs.map(t => t.dt.slice(0, 7)));
+    const s = new Set([...D.txs.map(t => t.dt.slice(0, 7)), nowYM()]);
     return [...s].sort((a, b) => b.localeCompare(a));
   }, [D.txs]);
 
   const [selMon, setSelMon] = useState(nowYM());
 
-  const filtered = useMemo(() => D.txs.filter(t => t.dt.startsWith(selMon) && (selCat === 0 || t.cat === selCat)).sort((a, b) => b.dt.localeCompare(a.dt) || b.id - a.id), [D.txs, selMon, selCat]);
+  const filtered = useMemo(() => D.txs.filter(t => t.dt.startsWith(selMon) && (selCat === 0 || t.cat === selCat)).sort((a, b) => b.dt.localeCompare(a.dt) || String(b.id).localeCompare(String(a.id))), [D.txs, selMon, selCat]);
   const catMap = Object.fromEntries(D.cats.map(c => [c.id, c]));
 
   const groups = useMemo(() => {
@@ -64,6 +64,9 @@ export function HistTab({ D, dispatch, onEditTx, selCat, setSelCat }) {
                         {t.reemb && (
                           <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', padding: '2px 7px', borderRadius: 6, background: `${P.ab}15`, color: P.ab }}>Reembolsável</span>
                         )}
+                        {t.extra && (
+                          <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', padding: '2px 7px', borderRadius: 6, background: `${P.inv}15`, color: P.inv }}>Extraordinário</span>
+                        )}
                       </div>
                       <div style={{ fontSize: 13, color: '#64748b' }}>{t.note || 'Despesa'}</div>
                     </div>
@@ -72,10 +75,10 @@ export function HistTab({ D, dispatch, onEditTx, selCat, setSelCat }) {
                     <span style={{ fontWeight: 800, fontSize: 16, color: P.text, fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em' }}>- {BRL(t.val)}</span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 8 }}>
-                    <button onClick={() => onEditTx(t)} style={{ background: 'none', border: 'none', color: P.dim, cursor: 'pointer', fontSize: 18, padding: 4, display: 'flex', alignItems: 'center' }}>
+                    <button onClick={() => onEditTx(t)} aria-label="Editar lançamento" style={{ background: 'none', border: 'none', color: P.dim, cursor: 'pointer', fontSize: 18, padding: 4, display: 'flex', alignItems: 'center' }}>
                       <span className="material-symbols-outlined" style={{ fontSize: 18 }}>edit</span>
                     </button>
-                    <button onClick={() => dispatch({ type: 'DEL_TX', payload: t })} style={{ background: 'none', border: 'none', color: P.bd2, cursor: 'pointer', fontSize: 18, padding: 4 }}>✕</button>
+                    <button onClick={() => dispatch({ type: 'DEL_TX', payload: t })} aria-label="Excluir lançamento" style={{ background: 'none', border: 'none', color: P.bd2, cursor: 'pointer', fontSize: 18, padding: 4 }}>✕</button>
                   </div>
                 </div>
               ); })}

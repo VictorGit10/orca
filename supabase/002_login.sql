@@ -1,9 +1,14 @@
+-- PASSO 2 DE 2. Rode depois de schema.sql (ou sozinho, se a tabela events já
+-- existe e está em uso).
+--
 -- Orça: fecha a tabela events para quem não entrou com login.
 --
 -- Antes: qualquer pessoa com a chave pública (que vai dentro do site) lia e
 -- gravava tudo. Depois: só contas cadastradas em orca_membros leem e gravam, e
 -- só os eventos da própria família. O app continua igual para quem entrou.
 --
+-- A pessoa precisa existir no Supabase Auth (Authentication → Users) e ter uma
+-- linha aqui. O app usa shouldCreateUser: false e não cria contas sozinho.
 -- Cadastrar uma pessoa (fora deste arquivo, que é público):
 --   insert into public.orca_membros (user_id, family_id)
 --   select id, '<family_id>' from auth.users where email = '<email>';

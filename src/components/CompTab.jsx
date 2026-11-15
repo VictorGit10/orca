@@ -105,7 +105,7 @@ export function CompTab({ D, dispatch }) {
                   <span style={{ fontSize: 13, color: v.got ? P.gb : '#64748b' }}>{v.got ? 'Recebido' : 'Pendente'}</span>
                   <button onClick={() => dispatch({ type: 'DEL_RECV', payload: v.id })} style={{ background: 'none', border: 'none', color: P.rb, cursor: 'pointer', fontSize: 10, fontWeight: 700, opacity: .6 }}>Excluir</button>
                 </div>
-                <div onClick={() => dispatch({ type: 'TOGGLE_RECV', payload: v.id })} style={{ width: 44, height: 24, borderRadius: 12, background: v.got ? P.gb : '#e2e8f0', display: 'flex', alignItems: 'center', padding: 2, cursor: 'pointer', transition: 'background .3s' }}>
+                <div role="switch" aria-checked={!!v.got} aria-label={`Recebido: ${v.name}`} tabIndex={0} onClick={() => dispatch({ type: 'TOGGLE_RECV', payload: v.id })} onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); dispatch({ type: 'TOGGLE_RECV', payload: v.id }); } }} style={{ width: 44, height: 24, borderRadius: 12, background: v.got ? P.gb : '#e2e8f0', display: 'flex', alignItems: 'center', padding: 2, cursor: 'pointer', transition: 'background .3s' }}>
                   <div style={{ width: 20, height: 20, borderRadius: '50%', background: '#fff', transform: v.got ? 'translateX(20px)' : 'translateX(0)', transition: 'transform .3s', boxShadow: '0 2px 4px rgba(0,0,0,.1)' }} />
                 </div>
               </div>

@@ -22,43 +22,43 @@ const ICONS = {
 const NAV = [{ l: 'Início', k: 'home' }, { l: 'Saldos', k: 'saldo' }, { l: 'Obrig.', k: 'comp' }, { l: 'Histórico', k: 'hist' }, { l: 'Análise', k: 'analise' }];
 
 export default function App() {
-  const { D, dispatch, spent, totFix, totInst, totInc, sumGoals, saldo, totPendRecv, syncStatus, queueCount } = useAppData();
+  const { D, dispatch, spent, totFix, totInst, totInc, sumGoals, saldo, totPendRecv, monthTotal, objsSaved, objsMonthly, syncStatus, queueCount } = useAppData();
   const [tab, setTab] = useState(0);
   const [histCat, setHistCat] = useState(0);
   const [modal, setModal] = useState(false);
   const [remanejo, setRemanejo] = useState(false);
   const [ajuda, setAjuda] = useState(false);
-  const [form, setForm] = useState({ cat: 1, val: '', note: '', dt: ISO(), reemb: false });
+  const [form, setForm] = useState({ cat: 1, val: '', note: '', dt: ISO(), reemb: false, extra: false });
   const [editingTxId, setEditingTxId] = useState(null);
 
   const openGastoInv = () => {
-    setForm({ cat: -1, val: '', note: '', dt: ISO(), reemb: false });
+    setForm({ cat: -1, val: '', note: '', dt: ISO(), reemb: false, extra: false });
     setEditingTxId(null);
     setModal(true);
   };
 
   const openGastoComum = () => {
-    setForm({ cat: D.cats[0]?.id || 1, val: '', note: '', dt: ISO(), reemb: false });
+    setForm({ cat: D.cats[0]?.id || 1, val: '', note: '', dt: ISO(), reemb: false, extra: false });
     setEditingTxId(null);
     setModal(true);
   };
 
   const openEditTx = (t) => {
-    setForm({ cat: t.cat, val: String(t.val), note: t.note || '', dt: t.dt, reemb: t.reemb || false });
+    setForm({ cat: t.cat, val: String(t.val), note: t.note || '', dt: t.dt, reemb: t.reemb || false, extra: t.extra || false });
     setEditingTxId(t.id);
     setModal(true);
   };
 
   const handleSave = () => {
     const v = parseFloat(String(form.val).replace(',', '.'));
-    if (!v || isNaN(v)) return;
+    if (!v || isNaN(v) || v <= 0) return;
     if (editingTxId) {
       dispatch({ type: 'UPD_TX', payload: { id: editingTxId, ...form, val: String(v) } });
     } else {
       dispatch({ type: 'ADD_TX', payload: { ...form, val: String(v) } });
     }
     setModal(false);
-    setForm({ cat: 1, val: '', note: '', dt: ISO(), reemb: false });
+    setForm({ cat: 1, val: '', note: '', dt: ISO(), reemb: false, extra: false });
     setEditingTxId(null);
   };
 
@@ -83,14 +83,14 @@ export default function App() {
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 40, width: '100%', minWidth: 0 }}>
-        {tab === 0 && <HomeTab D={D} spent={spent} saldo={saldo} sumGoals={sumGoals} totPendRecv={totPendRecv} onRemanejo={() => setRemanejo(true)} onCategoryClick={(id) => { setHistCat(id); setTab(3); }} />}
-        {tab === 1 && <SaldoTab D={D} dispatch={dispatch} totFix={totFix} totInst={totInst} totInc={totInc} totPendRecv={totPendRecv} saldo={saldo} sumGoals={sumGoals} onGastoInv={openGastoInv} />}
+        {tab === 0 && <HomeTab D={D} spent={spent} monthTotal={monthTotal} saldo={saldo} sumGoals={sumGoals} objsMonthly={objsMonthly} totPendRecv={totPendRecv} onRemanejo={() => setRemanejo(true)} onCategoryClick={(id) => { setHistCat(id); setTab(3); }} onInvest={() => setTab(1)} />}
+        {tab === 1 && <SaldoTab D={D} dispatch={dispatch} totFix={totFix} totInst={totInst} totInc={totInc} totPendRecv={totPendRecv} saldo={saldo} sumGoals={sumGoals} objsSaved={objsSaved} objsMonthly={objsMonthly} onGastoInv={openGastoInv} onRemanejo={() => setRemanejo(true)} />}
         {tab === 2 && <CompTab D={D} dispatch={dispatch} />}
         {tab === 3 && <HistTab D={D} dispatch={dispatch} onEditTx={openEditTx} selCat={histCat} setSelCat={setHistCat} />}
-        {tab === 4 && <AnaliseTab D={D} />}
+        {tab === 4 && <AnaliseTab D={D} dispatch={dispatch} />}
       </div>
 
-      {(tab === 0 || tab === 3) && <button onClick={openGastoComum} style={{ position: 'absolute', bottom: 80, right: 20, width: 56, height: 56, borderRadius: '50%', background: P.g, border: 'none', color: '#fff', fontSize: 28, fontWeight: 300, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 24px rgba(16,185,129,.4)', zIndex: 20, transition: 'transform .15s' }}>+</button>}
+      {(tab === 0 || tab === 3) && <button onClick={openGastoComum} aria-label="Novo gasto" style={{ position: 'absolute', bottom: 80, right: 20, width: 56, height: 56, borderRadius: '50%', background: P.g, border: 'none', color: '#fff', fontSize: 28, fontWeight: 300, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 24px rgba(16,185,129,.4)', zIndex: 20, transition: 'transform .15s' }}>+</button>}
 
       <nav style={{ flexShrink: 0, background: 'rgba(255, 255, 255, 0.85)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', paddingBottom: 'env(safe-area-inset-bottom)', boxShadow: '0 -4px 40px rgba(0,0,0,0.04)', zIndex: 10 }}>
         {NAV.map((n, i) => {

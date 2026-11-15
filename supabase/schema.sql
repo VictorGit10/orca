@@ -1,9 +1,13 @@
--- Cole e rode este script na página de SQL Editor do seu projeto no Supabase
+-- PASSO 1 DE 2. Rode este script no SQL Editor e depois rode 002_login.sql.
 --
--- IMPORTANTE: o modelo de acesso usa a anon/publishable key + um family_id
--- definido no frontend (VITE_SUPABASE_FAMILY_ID). As políticas abaixo liberam
--- o acesso a qualquer cliente que tenha a key pública — a proteção real dos
--- seus dados é o family_id, que deve ser longo, aleatório e tratado como senha.
+-- Este arquivo cria a tabela events, o Realtime e políticas ABERTAS (qualquer
+-- portador da anon key lê e grava). Ele é a base do modo antigo e sozinho NÃO
+-- protege os dados.
+--
+-- O 002_login.sql substitui essas políticas por RLS baseado em auth.uid() e
+-- orca_membros: só usuários autenticados e cadastrados leem/gravam, e só os
+-- eventos da própria família. Para uma instalação nova, rode os dois em ordem.
+-- Se o banco já está em uso, rode só o 002_login.sql.
 
 -- 1. Cria a tabela events (Apenas Append)
 CREATE TABLE IF NOT EXISTS public.events (
@@ -16,15 +20,16 @@ CREATE TABLE IF NOT EXISTS public.events (
     client_id text
 );
 
--- 2. Ativa o Row Level Security (Neste formato, liberado para qualquer um com a Anon Key modificar dados. Restringiremos via Frontend/family_id por enquanto)
+-- 2. Ativa o Row Level Security. As políticas abaixo são PROVISÓRIAS: o
+--    002_login.sql as remove e cria orca_ler/orca_gravar.
 ALTER TABLE public.events ENABLE ROW LEVEL SECURITY;
 
--- 3. Cria política para INSERIR (Todos podem inserir)
+-- 3. Política provisória de INSERT (o 002_login.sql substitui)
 CREATE POLICY "Enable insert for all users" ON public.events
     FOR INSERT
     WITH CHECK (true);
 
--- 4. Cria política para LER (Todos podem ler)
+-- 4. Política provisória de SELECT (o 002_login.sql substitui)
 CREATE POLICY "Enable read access for all users" ON public.events
     FOR SELECT
     USING (true);
@@ -35,3 +40,6 @@ BEGIN;
   CREATE PUBLICATION supabase_realtime;
 COMMIT;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.events;
+
+-- Fim do passo 1. Agora rode supabase/002_login.sql para fechar a tabela,
+-- criar orca_membros e exigir login.

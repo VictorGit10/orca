@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { P } from '../palette.js';
-import { ISO } from '../utils.js';
+import { ISO, SCHEMA_VERSION } from '../utils.js';
 import { supabaseReady } from '../lib/supabase.js';
 
 export const REPO_URL = 'https://github.com/VictorGit10/orca';
@@ -60,8 +60,13 @@ export function AjudaModal({ D, dispatch, onClose }) {
     try {
       const data = JSON.parse(await file.text());
       // Validação mínima: precisa parecer um estado do Orça
-      if (!Array.isArray(data.txs) || !Array.isArray(data.cats)) {
-        setErro('Arquivo não parece um backup do Orça (faltam txs/cats).');
+      if (
+        !Array.isArray(data.txs) || !Array.isArray(data.cats) ||
+        !Array.isArray(data.inc) || !Array.isArray(data.fix) ||
+        !Array.isArray(data.inst) || !Array.isArray(data.recv) ||
+        !data.lastMonth
+      ) {
+        setErro('Arquivo não parece um backup completo do Orça (faltam campos).');
         return;
       }
       setConfirmImp(data);
@@ -73,7 +78,7 @@ export function AjudaModal({ D, dispatch, onClose }) {
   const importar = () => {
     // SNAPSHOT_MONTHLY substitui o estado inteiro e vira o novo baseline,
     // sincronizando a restauração para os outros aparelhos.
-    dispatch({ type: 'SNAPSHOT_MONTHLY', payload: confirmImp });
+    dispatch({ type: 'SNAPSHOT_MONTHLY', payload: { ...confirmImp, schemaVersion: SCHEMA_VERSION } });
     setConfirmImp(null);
     onClose();
   };
@@ -122,6 +127,7 @@ export function AjudaModal({ D, dispatch, onClose }) {
             <Linha op="−" label="Reserva de emergência" hint="o que não pode ser tocado" />
             <Linha op="−" label="Parcelas futuras" hint="o que já está comprometido no cartão" />
             <Linha op="−" label="Pote de investimentos" hint="o que já foi separado para investir" />
+            <Linha op="−" label="Potes de objetivos" hint="o que já foi guardado para metas como TV, viagem etc." />
             <div style={{ height: 1, background: P.bd, margin: '8px 0' }} />
             <Linha op="=" label="SALDO LIVRE" hint="é daqui que você distribui entre as categorias e o investimento" forte />
           </div>
@@ -137,17 +143,21 @@ export function AjudaModal({ D, dispatch, onClose }) {
           <Step n={1}><strong>Configure uma vez:</strong> gastos fixos, entradas, metas por categoria e reserva de emergência (abas Saldos e Obrig.).</Step>
           <Step n={2}><strong>Todo dia 1º:</strong> toque em <strong>Calc</strong> ao lado do saldo informado, some o que tem nas contas, subtraia as faturas dos cartões e use o resultado.</Step>
           <Step n={3}><strong>Distribua o saldo livre:</strong> no botão de remanejamento, decida quanto vai para cada categoria e quanto vai para investimento. O app avisa se você passou do que tem.</Step>
-          <Step n={4}><strong>Durante o mês:</strong> só registre os gastos (+ na tela Início). Metas e saldo livre se ajustam sozinhos.</Step>
-          <Step n={5}><strong>Virada de mês:</strong> automática. O pote de investimentos acumula a meta, ressarcimentos pendentes seguem valendo e a aba <strong>Análise</strong> arquiva o mês para você comparar depois.</Step>
+          <Step n={4}><strong>Durante o mês:</strong> registre os gastos (+ na tela Início). Se for algo fora do padrão (viagem, presente grande), marque como <strong>extraordinário</strong> — sai do caixa, mas não distorce metas e médias.</Step>
+          <Step n={5}><strong>Planeje objetivos:</strong> em <strong>Análise → Planejar</strong>, crie metas como “TV nova” e defina um aporte mensal.</Step>
+          <Step n={6}><strong>Virada de mês:</strong> automática. O pote de investimentos e os objetivos acumulam a meta, ressarcimentos pendentes seguem valendo e a aba <strong>Análise</strong> arquiva o mês para você comparar depois.</Step>
         </Section>
 
         <Section title="Seus dados são seus">
           <div style={{ fontSize: 13.5, color: P.text, lineHeight: 1.5, marginBottom: 12 }}>
             {supabaseReady
-              ? <>Seus eventos sincronizam entre os seus aparelhos pela <strong>sua própria conta Supabase</strong>. Nada passa por servidor de terceiros.</>
+              ? <>Seus eventos sincronizam entre os seus aparelhos pela <strong>sua própria conta Supabase</strong>, com acesso por login. Nada passa por um servidor do autor.</>
               : <>Tudo vive apenas no <strong>localStorage deste navegador</strong> — nada sai do aparelho, e limpar os dados do site apaga tudo. Exporte um backup de vez em quando.</>}
           </div>
 
+          <div style={{ fontSize: 11.5, color: P.dim2, marginBottom: 10 }}>
+            O app só faz as contas — mover o dinheiro entre contas, reserva e potes é com você.
+          </div>
           <div style={{ display: 'flex', gap: 10 }}>
             <button onClick={exportar} style={btn}>↓ Exportar JSON</button>
             <button onClick={() => fileRef.current?.click()} style={btn}>↑ Importar JSON</button>
@@ -173,12 +183,12 @@ export function AjudaModal({ D, dispatch, onClose }) {
 
         <Section title="Ter a sua própria cópia">
           <div style={{ fontSize: 13.5, color: P.text, lineHeight: 1.5, marginBottom: 10 }}>
-            O Orça é código aberto e não tem cadastro. Para usar com os seus dados
-            sincronizando entre aparelhos, você monta a sua instalação — é de graça
-            e leva uns 15 minutos.
+            O Orça é código aberto. Para usar com os seus dados sincronizando
+            entre aparelhos, você monta a sua instalação — com login por e-mail e
+            código, de graça, em uns 20 minutos.
           </div>
-          <Step n={1}><strong>Banco:</strong> crie uma conta grátis no <strong>supabase.com</strong>, rode o script <em>schema.sql</em> do repositório e copie as suas chaves.</Step>
-          <Step n={2}><strong>Site:</strong> rode <em>npm run build</em> e arraste a pasta <em>dist</em> para o <strong>netlify.com</strong> (também grátis). O endereço é seu.</Step>
+          <Step n={1}><strong>Banco:</strong> crie uma conta grátis no <strong>supabase.com</strong>, rode <em>schema.sql</em> e depois <em>002_login.sql</em>, crie o seu usuário no Auth e cadastre o e-mail em <em>orca_membros</em>.</Step>
+          <Step n={2}><strong>Site:</strong> rode <em>npm run build</em> e publique no <strong>Netlify</strong>, <strong>Vercel</strong> ou <strong>GitHub Pages</strong>. Configure as variáveis <em>VITE_SUPABASE_*</em> no build; o login é configurado no Supabase.</Step>
           <Step n={3}>O passo a passo completo, com os comandos, está no <a href={REPO_URL} target="_blank" rel="noreferrer" style={link}>README do repositório</a>.</Step>
           <Step n={4}><strong>Atalho:</strong> copie o README e cole numa IA (ex.: Claude) pedindo <em>"me ajude a configurar o Orça seguindo este guia"</em> — ela faz tudo com você.</Step>
         </Section>

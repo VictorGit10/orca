@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { P } from '../palette.js';
-import { BRL } from '../utils.js';
+import { BRL, calcUnalloc } from '../utils.js';
 import { HeroAmount, EditField, Hr, Lbl } from './atoms.jsx';
 import { SaldoCalcModal } from './SaldoCalcModal.jsx';
 import { GastosFixosSection } from './GastosFixosSection.jsx';
@@ -20,7 +20,7 @@ function ResultLine({ label, value, style = {} }) {
   );
 }
 
-function ReservaCard({ value, onSave }) {
+function ReservaCard({ value, onSave, alerta }) {
   const [ed, setEd] = useState(false);
   const [tmp, setTmp] = useState('');
   const save = () => {
@@ -33,6 +33,11 @@ function ReservaCard({ value, onSave }) {
       <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', opacity: .9, marginBottom: 12 }}>
         Reserva de Emergência
       </div>
+      {alerta && (
+        <div style={{ background: 'rgba(255,255,255,.18)', borderRadius: 10, padding: '10px 12px', marginBottom: 16, fontSize: 12, fontWeight: 600, lineHeight: 1.4 }}>
+          A reserva está maior que o saldo informado. Confira o saldo do dia 1 ou o valor da reserva.
+        </div>
+      )}
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', lineHeight: 1, marginBottom: 24 }}>
         {ed ? (
           <input autoFocus type="number" value={tmp} onChange={e => setTmp(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEd(false); }} style={{ width: 160, textAlign: 'center', background: 'rgba(255,255,255,.2)', border: 'none', borderRadius: 12, padding: '8px 12px', color: '#fff', fontSize: 32, fontWeight: 800, fontVariantNumeric: 'tabular-nums', outline: 'none' }} />
@@ -54,10 +59,10 @@ function ReservaCard({ value, onSave }) {
   );
 }
 
-export function SaldoTab({ D, dispatch, totFix, totInst, totInc, totPendRecv, saldo, sumGoals, onGastoInv }) {
+export function SaldoTab({ D, dispatch, totFix, totInst, totInc, totPendRecv, saldo, sumGoals, objsSaved = 0, objsMonthly = 0, onGastoInv, onRemanejo }) {
   const investGoal = D.investGoal || 0;
   const investAcumulado = D.investAcumulado || 0;
-  const unalloc = saldo - sumGoals - investGoal;
+  const unalloc = calcUnalloc(saldo, D.cats, investGoal, objsMonthly);
   const totalDisponivel = D.bal + totInc + (totPendRecv || 0);
   const [calcOpen, setCalcOpen] = useState(false);
 
@@ -121,6 +126,14 @@ export function SaldoTab({ D, dispatch, totFix, totInst, totInc, totPendRecv, sa
         <span style={valRed}>− {BRL(investAcumulado)}</span>
       </div>
 
+      {/* − Potes de objetivos */}
+      {objsSaved > 0 && (
+        <div style={line}>
+          <span style={lbl}>Potes de objetivos</span>
+          <span style={valRed}>− {BRL(objsSaved)}</span>
+        </div>
+      )}
+
       {/* = SALDO LIVRE */}
       <div style={{ ...line, padding: '16px 0 8px', borderTop: `2px solid ${P.g}`, marginTop: 4 }}>
         <span style={{ fontSize: 13, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: P.g }}>Saldo Livre</span>
@@ -146,6 +159,14 @@ export function SaldoTab({ D, dispatch, totFix, totInst, totInc, totPendRecv, sa
         <span style={valRed}>− {BRL(investGoal)}</span>
       </div>
 
+      {/* − Aportes de objetivos */}
+      {objsMonthly > 0 && (
+        <div style={line}>
+          <span style={lbl}>Aportes de objetivos</span>
+          <span style={valRed}>− {BRL(objsMonthly)}</span>
+        </div>
+      )}
+
       {/* − Metas de categorias */}
       <div style={line}>
         <span style={lbl}>Metas de categorias</span>
@@ -168,13 +189,30 @@ export function SaldoTab({ D, dispatch, totFix, totInst, totInc, totPendRecv, sa
         <span style={{ fontSize: 15, fontWeight: 800, color: P.text }}>= Disponível para alocar</span>
         <span style={{ fontWeight: 800, fontSize: 18, color: unalloc >= 0 ? P.gb : P.rb, fontVariantNumeric: 'tabular-nums' }}>{BRL(unalloc)}</span>
       </div>
+      {unalloc > 0.5 ? (
+        <button
+          onClick={() => dispatch({ type: 'UPD_RES', payload: Math.round((D.res + unalloc) * 100) / 100 })}
+          style={{ width: '100%', border: 'none', borderRadius: 10, background: `${P.gb}12`, color: P.gb, padding: '12px 14px', cursor: 'pointer', fontWeight: 800, fontSize: 13, marginTop: 8 }}
+        >
+          Guardar {BRL(unalloc)} na reserva →
+        </button>
+      ) : unalloc < -0.5 ? (
+        <button
+          onClick={onRemanejo}
+          style={{ width: '100%', border: 'none', borderRadius: 10, background: `${P.rb}10`, color: P.rb, padding: '12px 14px', cursor: 'pointer', fontWeight: 800, fontSize: 13, marginTop: 8 }}
+        >
+          Ajustar as metas →
+        </button>
+      ) : (
+        <div style={{ textAlign: 'center', fontSize: 12, fontWeight: 700, color: P.gb, padding: '10px 0 2px' }}>Tudo alocado ✓</div>
+      )}
     </div>
 
     <EntradasSection D={D} dispatch={dispatch} />
     <GastosFixosSection D={D} dispatch={dispatch} />
 
     {/* RESERVA DE EMERGÊNCIA */}
-    <ReservaCard value={D.res} onSave={v => dispatch({ type: 'UPD_RES', payload: v })} />
+    <ReservaCard value={D.res} onSave={v => dispatch({ type: 'UPD_RES', payload: v })} alerta={D.res > totalDisponivel} />
 
     {/* POTE DE INVESTIMENTOS */}
     <div className="fade-up" style={{ borderRadius: 24, padding: '32px 24px', background: '#6366f1', color: '#fff', textAlign: 'center', boxShadow: '0 12px 32px rgba(99, 102, 241, 0.3)' }}>

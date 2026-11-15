@@ -1,9 +1,14 @@
 # Configuração do deploy no Netlify.
 #
-# As três variáveis VITE_* precisam estar cadastradas em
+# As três variáveis VITE_SUPABASE_* precisam estar cadastradas em
 # Site configuration → Environment variables. Elas são lidas no momento do
 # build — o .env.local da sua máquina não sobe para o Netlify.
 # Sem elas o app publica normalmente, só que em modo offline (sem sincronizar).
+#
+# Se o site não estiver em orca-victor.github.io (incluindo *.netlify.app),
+# cadastre o domínio em VITE_ORCA_HOSTS e, para desligar de vez o aviso de
+# mudança, deixe VITE_ORCA_NOVO_ENDERECO vazio. O login em si é configurado
+# no Supabase (Auth + 002_login.sql), não no Netlify.
 
 [build]
   command = "npm run build"
