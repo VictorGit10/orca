@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { SEED } from '../seed.js';
-import { calcSpent, calcTotFix, calcTotInst, calcTotInc, calcSumGoals, calcSaldo, calcTotPendRecv, calcMonthTotal, nowYM, SCHEMA_VERSION, histFromSnaps, mergeHist, pickBaseline, needsCatMigration, effectiveObjMonthly } from '../utils.js';
+import { calcSpent, calcTotFix, calcTotInst, calcTotInc, calcSumGoals, calcSaldo, calcTotPendRecv, nowYM, SCHEMA_VERSION, histFromSnaps, mergeHist, pickBaseline, needsCatMigration, effectiveObjMonthly } from '../utils.js';
 import { supabase, supabaseReady } from '../lib/supabase.js';
 import { STORAGE_KEY, QUEUE_KEY, CLIENT_ID, FAMILY_ID, applyRollover, reduceD } from '../store/reducer.js';
 
@@ -39,7 +39,6 @@ export function useAppData() {
   const objsSaved = useMemo(() => (D.objs || []).reduce((s, o) => s + (Number(o.saved) || 0), 0), [D.objs]);
   const currentYM = nowYM();
   const objsMonthly = useMemo(() => effectiveObjMonthly(D.objs, currentYM), [D.objs, currentYM]);
-  const monthTotal = useMemo(() => calcMonthTotal(D.txs, cm, ca), [D.txs, cm, ca]);
   const saldo = useMemo(() => calcSaldo(D.bal, totInc, totFix, D.res, totInst, D.investAcumulado || 0, totPendRecv, objsSaved), [D.bal, totInc, totFix, D.res, totInst, D.investAcumulado, totPendRecv, objsSaved]);
 
   const triggerSync = useCallback(async () => {
@@ -253,5 +252,5 @@ export function useAppData() {
      };
   }, []);
 
-  return { D, dispatch, spent, totFix, totInst, totInc, sumGoals, saldo, totPendRecv, monthTotal, objsSaved, objsMonthly, syncStatus, queueCount };
+  return { D, dispatch, spent, totFix, totInst, totInc, sumGoals, saldo, totPendRecv, objsSaved, objsMonthly, syncStatus, queueCount };
 }

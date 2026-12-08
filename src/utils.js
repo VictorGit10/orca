@@ -42,6 +42,15 @@ export const calcTotInc = inc => inc.reduce((s, e) => {
 
 export const calcSumGoals = cats => cats.reduce((s, c) => s + c.goal, 0);
 
+// Restante das metas do mês: o valor que o usuário alocou para as categorias
+// (soma das metas) menos o que já foi gasto nelas. É o número grande da Home.
+// Não é o saldo livre: os gastos do mês consomem as metas, não o saldo.
+export const calcGoalsRemaining = (cats, spent) =>
+  (cats || []).reduce(
+    (s, c) => s + (Number(c.goal) || 0) - (Number(spent?.[c.id]) || 0),
+    0,
+  );
+
 // Usado pela migração de nome de categoria. O rename só roda se o nome atual
 // ainda for o antigo; assim o evento é idempotente e não desfaz um nome novo.
 export const needsCatMigration = (cats, id, from) =>

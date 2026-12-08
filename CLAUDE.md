@@ -28,7 +28,7 @@ npm run preview   # Preview production build
 - `src/hooks/useAppData.js` — State management hook (localStorage, rollover, computed values, Supabase sync, hist backfill from snapshots)
 - `src/store/reducer.js` — Reducer function (`reduceD`), rollover logic (`applyRollover`), and storage keys (`STORAGE_KEY`, `QUEUE_KEY`, `CLIENT_ID`, `FAMILY_ID`)
 - `src/lib/supabase.js` — Supabase client initialization, persisted Auth session (`persistSession`, `autoRefreshToken`, PKCE) and `supabaseReady` flag
-- `src/utils.js` — Pure functions: `BRL`, `mLeft`, `nowYM`, `prevYM`, `calcSpent`, `calcSaldo`, `calcMonthTotal`, `histFromSnaps`, `mergeHist`, `pickBaseline`, etc.
+- `src/utils.js` — Pure functions: `BRL`, `mLeft`, `nowYM`, `prevYM`, `calcSpent`, `calcSumGoals`, `calcGoalsRemaining`, `calcSaldo`, `calcMonthTotal`, `histFromSnaps`, `mergeHist`, `pickBaseline`, etc.
 - `scripts/backup.mjs` — Dumps the whole `events` table to JSON (`npm run backup`); reads `.env.local`, never hardcode credentials
 - `scripts/publicar-pages.sh` — Author-specific deploy: builds with `.env.local`, publishes the new site and the old-address migration notice
 - `supabase/schema.sql` — Step 1: `events` table, Realtime, and open RLS policies
@@ -63,9 +63,9 @@ npm run preview   # Preview production build
 - Events are additive: `ADD_OBJ`, `UPD_OBJ` (partial fields), `DEL_OBJ` (id). Old clients ignore them via `default: return prev`.
 
 **Extraordinary (`tx.extra`):**
-- `calcSpent` (category goals) excludes extra; `calcMonthTotal` (cash/hero) includes extra; `calcMonthRecurring` and `calcExtraTotal` provide the recurring/extra views.
+- `calcSpent` (category goals) excludes extra; `calcMonthTotal` (cash in Análise) includes extra; `calcMonthRecurring` and `calcExtraTotal` provide the recurring/extra views.
 - `ADD_TX` writes `extra: form.extra || false`; `UPD_TX` uses `action.payload.extra ?? old.extra ?? false` so an old-client edit does not erase the flag.
-- The UI shows a badge in `HistTab` and a “Fora do padrão” line; extraordinary money still counts in the hero and the month’s cash total.
+- The UI shows a badge in `HistTab` and a “Fora do padrão” line. Extraordinary money counts in the month’s cash total, but NOT in the Home “Restante do Mês”, which is the remaining of the category goals.
 
 **Snapshots and versioning:**
 - `SNAPSHOT_MONTHLY` payload now carries `objs`, the extended `hist` totals (`fixTot`, `instMonth`, `incTot`) and `schemaVersion` (currently 2).
@@ -114,3 +114,11 @@ Saldo informado + Entradas do mês + Ressarcimentos pendentes - Gastos fixos - P
 **Ressarcimentos:** Reimbursements are created through the GastoModal with the "reembolsável" toggle. They count toward saldo only from the month after they were created (pending reimbursements from past months). At month rollover, received (`got: true`) reimbursements are removed since their value has already been absorbed into the balance.
 
 Saldo livre vs. sum of category goals = "disponível para alocar" (positive = surplus, negative = over-budget).
+
+## Home “Restante do Mês”
+
+```
+Restante do Mês = soma das metas das categorias - gastos registrados nas categorias
+```
+
+`calcGoalsRemaining(cats, spent)` is the big number on Home. It is the remaining of the value the user allocated to the categories (the “livre”), NOT the saldo livre. Category spending consumes the goals; it does not change the saldo livre. Investment, savings objectives and money not yet distributed are separate. Extraordinary spending appears in the “Fora do padrão” line and does not change this number. Do not redefine this as `saldo - monthTotal` or subtract `investGoal`/`objsMonthly` — that was tried and produced a number that did not match the sum of the category remainders.

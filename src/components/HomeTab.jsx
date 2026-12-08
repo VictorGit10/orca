@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { P } from '../palette.js';
 import {
-  BRL, calcUnalloc, buildSpendIndex, monthShareAtDay, quantile, projectByPace, projectLinear,
-  daysLeftInMonth, ticketStats, unitsLeft, calcExtraTotal, nowYM,
+  BRL, calcUnalloc, calcGoalsRemaining, buildSpendIndex, monthShareAtDay, quantile, projectByPace,
+  projectLinear, daysLeftInMonth, ticketStats, unitsLeft, calcExtraTotal, nowYM,
 } from '../utils.js';
 import { Row, Box, HeroAmount } from './atoms.jsx';
 
@@ -14,18 +14,16 @@ const unitLabel = name => {
   return 'gastos';
 };
 
-export function HomeTab({ D, spent, monthTotal, saldo, sumGoals, objsMonthly = 0, totPendRecv, onRemanejo, onCategoryClick, onInvest }) {
+export function HomeTab({ D, spent, saldo, sumGoals, objsMonthly = 0, totPendRecv, onRemanejo, onCategoryClick, onInvest }) {
   const totalSpent = Object.values(spent).reduce((s, v) => s + v, 0);
   const investGoal = D.investGoal || 0;
-  // O herói é o dinheiro que ainda pode ser gasto nas categorias. Investimento
-  // e aportes de objetivos já são compromissos do mês e não entram aqui.
-  const remaining = saldo - investGoal - objsMonthly - monthTotal;
+  // O número da Home é o restante das METAS: o valor alocado às categorias
+  // menos o que já foi gasto nelas. Não é o saldo livre — os gastos consomem
+  // as metas; investimento, objetivos e não distribuído ficam à parte.
+  const remaining = calcGoalsRemaining(D.cats, spent);
+  const spentOnGoals = sumGoals - remaining;
   const unalloc = calcUnalloc(saldo, D.cats, investGoal, objsMonthly);
   const hasUnalloc = Math.abs(unalloc) > 0.5;
-  // A diferença para a soma das categorias é só o não alocado e os
-  // extraordinários, que saem do caixa mas não das metas.
-  const catRemaining = sumGoals - totalSpent;
-  const catGap = remaining - catRemaining;
   const [adv, setAdv] = useState(false);
 
   const today = new Date();
@@ -33,8 +31,7 @@ export function HomeTab({ D, spent, monthTotal, saldo, sumGoals, objsMonthly = 0
   const day = today.getDate();
   const [ca, cm] = ym.split('-').map(Number);
   const daysLeft = daysLeftInMonth(ym, day);
-  // "Quanto dá para gastar" é o restante do mês: já sem investimento/objetivos,
-  // mas ainda incluindo o que não foi distribuído e descontando os extras.
+  // "Quanto dá para gastar" é o que resta nas metas, dividido pelos dias.
   const perDay = remaining / daysLeft;
   const pendingIncome = (D.inc || []).reduce(
     (s, i) => i.got ? s : s + Math.max(0, (Number(i.val) || 0) - (Number(i.rcvd) || 0)),
@@ -89,18 +86,12 @@ export function HomeTab({ D, spent, monthTotal, saldo, sumGoals, objsMonthly = 0
         </div>
         <HeroAmount value={remaining} color={remaining < -0.5 ? P.rb : remaining > 0.5 ? P.gb : P.text} size={56} />
         <div style={{ fontSize: 14, color: P.dim, fontWeight: 500, marginTop: 12 }}>
-          {remaining < -0.5 ? 'acima do orçamento previsto' : remaining > 0.5 ? 'disponível para gastar' : 'orçamento totalmente utilizado'}
+          {remaining < -0.5 ? 'acima do valor alocado' : remaining > 0.5 ? 'ainda disponível nas metas' : 'valor alocado totalmente gasto'}
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'baseline', columnGap: 8, rowGap: 2, marginTop: 8, fontSize: 11.5, color: P.dim2, fontWeight: 600, maxWidth: 360, lineHeight: 1.5 }}>
-          <span>Soma das categorias: {BRL(catRemaining)}</span>
-          {Math.abs(catGap) > 0.5 && (
-            <>
-              {unalloc > 0.5 && <span>+ {BRL(unalloc)} não distribuído</span>}
-              {unalloc < -0.5 && <span>− {BRL(-unalloc)} de metas acima do saldo</span>}
-              {extraTotal > 0.5 && <span>− {BRL(extraTotal)} fora do padrão</span>}
-            </>
-          )}
+          <span>{BRL(sumGoals)} alocados nas metas</span>
+          <span>− {BRL(spentOnGoals)} gastos</span>
         </div>
 
         {pendingIncome > 0 && (
@@ -119,7 +110,7 @@ export function HomeTab({ D, spent, monthTotal, saldo, sumGoals, objsMonthly = 0
         {hasUnalloc && (
           <button onClick={onRemanejo} style={{ marginTop: 20, display: 'flex', alignItems: 'center', gap: 6, border: 'none', background: 'none', color: unalloc > 0 ? P.gb : P.rb, cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>
             <span className="material-symbols-outlined" style={{ fontSize: 18 }}>{unalloc > 0 ? 'add_circle' : 'error'}</span>
-            {unalloc > 0 ? `Distribuir ${BRL(unalloc)}` : `Metas ${BRL(-unalloc)} acima do saldo`}
+            {unalloc > 0 ? `Distribuir ${BRL(unalloc)}` : `Alocação ${BRL(-unalloc)} acima do saldo`}
           </button>
         )}
 

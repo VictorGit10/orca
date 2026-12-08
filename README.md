@@ -60,6 +60,12 @@ vai para cada categoria (Mercado, Transporte, Restaurantes…) e quanto vai para
 investimento. O app mostra o tempo todo se essa distribuição cabe no saldo livre
 ou se você se comprometeu além do que tem.
 
+Na tela Início, o **Restante do mês** é o que ainda sobra do valor que você
+distribuiu para as categorias: a soma das metas menos os gastos registrados
+nelas. Os gastos consomem as metas; não mudam o saldo livre. Investimento,
+objetivos e o que ainda não foi distribuído aparecem à parte, e gastos fora do
+padrão não entram nas metas.
+
 Depois é só registrar os gastos. Metas, saldo livre e remanejamento se ajustam
 sozinhos.
 

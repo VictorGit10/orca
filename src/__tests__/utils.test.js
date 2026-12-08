@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  BRL, mLeft, calcSpent, calcTotFix, calcTotInst, calcTotInc, calcSumGoals, calcSaldo,
+  BRL, mLeft, calcSpent, calcTotFix, calcTotInst, calcTotInc, calcSumGoals, calcGoalsRemaining, calcSaldo,
   calcTotPendRecv, calcMonthTotal, calcMonthRecurring, calcExtraTotal, calcUnalloc,
   effectiveObjMonthly, calcInstMonth, monthsToGoal, quantile, buildSpendIndex, monthShareAtDay, catBaseline,
   ticketStats, unitsLeft, daysLeftInMonth, projectByPace, projectLinear, histFromSnaps,
@@ -97,6 +97,24 @@ describe('calcSumGoals', () => {
   it('sums category goals', () => {
     const cats = [{ goal: 300 }, { goal: 400 }, { goal: 900 }];
     expect(calcSumGoals(cats)).toBe(1600);
+  });
+});
+
+describe('calcGoalsRemaining', () => {
+  it('desconta os gastos de cada meta e soma o restante', () => {
+    const cats = [{ id: 1, goal: 900 }, { id: 2, goal: 300 }];
+    expect(calcGoalsRemaining(cats, { 1: 315.1, 2: 56.4 })).toBeCloseTo(828.5);
+  });
+
+  it('não inclui categorias fora da lista de metas', () => {
+    expect(calcGoalsRemaining([{ id: 1, goal: 100 }], { 1: 30, 99: 500 })).toBe(70);
+  });
+
+  it('lida com gasto ausente, meta zero e listas vazias', () => {
+    expect(calcGoalsRemaining([{ id: 1, goal: 100 }], {})).toBe(100);
+    expect(calcGoalsRemaining([{ id: 1, goal: 0 }], { 1: 40 })).toBe(-40);
+    expect(calcGoalsRemaining([], { 1: 50 })).toBe(0);
+    expect(calcGoalsRemaining(null, null)).toBe(0);
   });
 });
 

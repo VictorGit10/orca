@@ -138,11 +138,11 @@ export function AjudaModal({ D, dispatch, onClose }) {
             o resto honesto.
           </div>
           <div style={{ fontSize: 12.5, color: P.dim, lineHeight: 1.5, marginTop: 12 }}>
-            Na tela Início, o <strong>Restante do mês</strong> é o dinheiro que ainda pode
-            ser gasto: saldo livre menos investimento e objetivos do mês, menos os
-            gastos registrados. Quando todo o saldo está distribuído, ele bate com a
-            soma das categorias. Gastos fora do padrão saem do caixa e aparecem à
-            parte, sem alterar as metas.
+            Na tela Início, o <strong>Restante do mês</strong> é o que ainda sobra do
+            valor que você distribuiu para as categorias: a soma das metas menos os
+            gastos registrados nelas. Investimento, objetivos e o que ainda não foi
+            distribuído ficam à parte. Gastos fora do padrão aparecem separados e não
+            alteram as metas.
           </div>
         </Section>
 

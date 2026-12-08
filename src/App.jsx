@@ -22,7 +22,7 @@ const ICONS = {
 const NAV = [{ l: 'Início', k: 'home' }, { l: 'Saldos', k: 'saldo' }, { l: 'Obrig.', k: 'comp' }, { l: 'Histórico', k: 'hist' }, { l: 'Análise', k: 'analise' }];
 
 export default function App() {
-  const { D, dispatch, spent, totFix, totInst, totInc, sumGoals, saldo, totPendRecv, monthTotal, objsSaved, objsMonthly, syncStatus, queueCount } = useAppData();
+  const { D, dispatch, spent, totFix, totInst, totInc, sumGoals, saldo, totPendRecv, objsSaved, objsMonthly, syncStatus, queueCount } = useAppData();
   const [tab, setTab] = useState(0);
   const [histCat, setHistCat] = useState(0);
   const [modal, setModal] = useState(false);
@@ -83,7 +83,7 @@ export default function App() {
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 40, width: '100%', minWidth: 0 }}>
-        {tab === 0 && <HomeTab D={D} spent={spent} monthTotal={monthTotal} saldo={saldo} sumGoals={sumGoals} objsMonthly={objsMonthly} totPendRecv={totPendRecv} onRemanejo={() => setRemanejo(true)} onCategoryClick={(id) => { setHistCat(id); setTab(3); }} onInvest={() => setTab(1)} />}
+        {tab === 0 && <HomeTab D={D} spent={spent} saldo={saldo} sumGoals={sumGoals} objsMonthly={objsMonthly} totPendRecv={totPendRecv} onRemanejo={() => setRemanejo(true)} onCategoryClick={(id) => { setHistCat(id); setTab(3); }} onInvest={() => setTab(1)} />}
         {tab === 1 && <SaldoTab D={D} dispatch={dispatch} totFix={totFix} totInst={totInst} totInc={totInc} totPendRecv={totPendRecv} saldo={saldo} sumGoals={sumGoals} objsSaved={objsSaved} objsMonthly={objsMonthly} onGastoInv={openGastoInv} onRemanejo={() => setRemanejo(true)} />}
         {tab === 2 && <CompTab D={D} dispatch={dispatch} />}
         {tab === 3 && <HistTab D={D} dispatch={dispatch} onEditTx={openEditTx} selCat={histCat} setSelCat={setHistCat} />}
