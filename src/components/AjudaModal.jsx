@@ -137,6 +137,13 @@ export function AjudaModal({ D, dispatch, onClose }) {
             faturas e informa o número — é a única tarefa manual, e é ela que mantém
             o resto honesto.
           </div>
+          <div style={{ fontSize: 12.5, color: P.dim, lineHeight: 1.5, marginTop: 12 }}>
+            Na tela Início, o <strong>Restante do mês</strong> é o dinheiro que ainda pode
+            ser gasto: saldo livre menos investimento e objetivos do mês, menos os
+            gastos registrados. Quando todo o saldo está distribuído, ele bate com a
+            soma das categorias. Gastos fora do padrão saem do caixa e aparecem à
+            parte, sem alterar as metas.
+          </div>
         </Section>
 
         <Section title="O fluxo mensal">
