@@ -14,7 +14,7 @@ const unitLabel = name => {
   return 'gastos';
 };
 
-export function HomeTab({ D, spent, saldo, sumGoals, objsMonthly = 0, totPendRecv, onRemanejo, onCategoryClick, onInvest }) {
+export function HomeTab({ D, spent, saldo, sumGoals, objsMonthly = 0, onRemanejo, onCategoryClick, onInvest }) {
   const totalSpent = Object.values(spent).reduce((s, v) => s + v, 0);
   const investGoal = D.investGoal || 0;
   // O número da Home é o restante das METAS: o valor alocado às categorias
@@ -22,8 +22,11 @@ export function HomeTab({ D, spent, saldo, sumGoals, objsMonthly = 0, totPendRec
   // as metas; investimento, objetivos e não distribuído ficam à parte.
   const remaining = calcGoalsRemaining(D.cats, spent);
   const spentOnGoals = sumGoals - remaining;
+  const centavo = 0.005;
+  const restanteNegativo = remaining < -centavo;
+  const restantePositivo = remaining > centavo;
   const unalloc = calcUnalloc(saldo, D.cats, investGoal, objsMonthly);
-  const hasUnalloc = Math.abs(unalloc) > 0.5;
+  const hasUnalloc = Math.abs(unalloc) > centavo;
   const [adv, setAdv] = useState(false);
 
   const today = new Date();
@@ -33,10 +36,6 @@ export function HomeTab({ D, spent, saldo, sumGoals, objsMonthly = 0, totPendRec
   const daysLeft = daysLeftInMonth(ym, day);
   // "Quanto dá para gastar" é o que resta nas metas, dividido pelos dias.
   const perDay = remaining / daysLeft;
-  const pendingIncome = (D.inc || []).reduce(
-    (s, i) => i.got ? s : s + Math.max(0, (Number(i.val) || 0) - (Number(i.rcvd) || 0)),
-    0,
-  );
 
   const index = useMemo(() => buildSpendIndex(D.txs, { excludeExtra: true }), [D.txs]);
   const closedMonths = useMemo(
@@ -65,11 +64,12 @@ export function HomeTab({ D, spent, saldo, sumGoals, objsMonthly = 0, totPendRec
   }, [D.txs, closedMonths]);
 
   const catRows = D.cats.map(c => {
+    const goal = Number(c.goal) || 0;
     const g = spent[c.id] || 0;
-    const rem = c.goal - g;
+    const rem = goal - g;
     const ticket = ticketStats(closedTxs, c.id);
-    const units = unitsLeft(c.goal, g, ticket?.median);
-    return { c, g, rem, ticket, units, perDay: rem / daysLeft };
+    const units = unitsLeft(goal, g, ticket?.median);
+    return { c, g, goal, rem, ticket, units, perDay: rem / daysLeft };
   });
   const rowById = Object.fromEntries(catRows.map(r => [r.c.id, r]));
 
@@ -84,28 +84,15 @@ export function HomeTab({ D, spent, saldo, sumGoals, objsMonthly = 0, totPendRec
         <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: P.dim, marginBottom: 8 }}>
           Restante do Mês
         </div>
-        <HeroAmount value={remaining} color={remaining < -0.5 ? P.rb : remaining > 0.5 ? P.gb : P.text} size={56} />
+        <HeroAmount value={remaining} color={restanteNegativo ? P.rb : restantePositivo ? P.gb : P.text} size={56} />
         <div style={{ fontSize: 14, color: P.dim, fontWeight: 500, marginTop: 12 }}>
-          {remaining < -0.5 ? 'acima do valor alocado' : remaining > 0.5 ? 'ainda disponível nas metas' : 'valor alocado totalmente gasto'}
+          {restanteNegativo ? 'acima do valor alocado' : restantePositivo ? 'ainda disponível nas metas' : 'valor alocado totalmente gasto'}
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'baseline', columnGap: 8, rowGap: 2, marginTop: 8, fontSize: 11.5, color: P.dim2, fontWeight: 600, maxWidth: 360, lineHeight: 1.5 }}>
           <span>{BRL(sumGoals)} alocados nas metas</span>
           <span>− {BRL(spentOnGoals)} gastos</span>
         </div>
-
-        {pendingIncome > 0 && (
-          <div style={{ fontSize: 12, color: P.dim2, fontWeight: 600, marginTop: 6 }}>
-            inclui {BRL(pendingIncome)} a receber
-          </div>
-        )}
-
-        {totPendRecv > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, fontSize: 13, color: P.ab, fontWeight: 600 }}>
-            <span className="material-symbols-outlined" style={{ fontSize: 16 }}>schedule</span>
-            {BRL(totPendRecv)} aguardando ressarcimento
-          </div>
-        )}
 
         {hasUnalloc && (
           <button onClick={onRemanejo} style={{ marginTop: 20, display: 'flex', alignItems: 'center', gap: 6, border: 'none', background: 'none', color: unalloc > 0 ? P.gb : P.rb, cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>
@@ -168,8 +155,10 @@ export function HomeTab({ D, spent, saldo, sumGoals, objsMonthly = 0, totPendRec
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {D.cats.map((c, idx) => {
-            const g = spent[c.id] || 0, p = Math.min(100, c.goal > 0 ? g / c.goal * 100 : 100), over = g > c.goal;
-            const rem = c.goal - g;
+            const row = rowById[c.id];
+            const { g, goal, rem } = row;
+            const p = Math.min(100, goal > 0 ? g / goal * 100 : 100);
+            const over = g > goal;
             return (
               <div key={c.id} className="fade-up" style={{ animationDelay: `${(idx + 1) * 30}ms`, cursor: 'pointer' }} onClick={() => onCategoryClick && onCategoryClick(c.id)}>
                 <Box sx={{ padding: 0, boxShadow: 'none', borderRadius: 0, background: 'none' }}>
@@ -179,7 +168,7 @@ export function HomeTab({ D, spent, saldo, sumGoals, objsMonthly = 0, totPendRec
                         <div style={{ width: 8, height: 8, borderRadius: '50%', background: over ? P.rb : c.hue, flexShrink: 0 }} />
                         <div style={{ display: 'flex', flexDirection: 'column' }}>
                           <span style={{ fontWeight: 700, fontSize: 15, color: P.text, marginBottom: 2 }}>{c.name}</span>
-                          <span style={{ fontSize: 12, color: P.dim2 }}>{BRL(g)} / {BRL(c.goal)}</span>
+                          <span style={{ fontSize: 12, color: P.dim2 }}>{BRL(g)} / {BRL(goal)}</span>
                         </div>
                       </div>
                     }

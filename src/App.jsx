@@ -83,7 +83,7 @@ export default function App() {
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 40, width: '100%', minWidth: 0 }}>
-        {tab === 0 && <HomeTab D={D} spent={spent} saldo={saldo} sumGoals={sumGoals} objsMonthly={objsMonthly} totPendRecv={totPendRecv} onRemanejo={() => setRemanejo(true)} onCategoryClick={(id) => { setHistCat(id); setTab(3); }} onInvest={() => setTab(1)} />}
+        {tab === 0 && <HomeTab D={D} spent={spent} saldo={saldo} sumGoals={sumGoals} objsMonthly={objsMonthly} onRemanejo={() => setRemanejo(true)} onCategoryClick={(id) => { setHistCat(id); setTab(3); }} onInvest={() => setTab(1)} />}
         {tab === 1 && <SaldoTab D={D} dispatch={dispatch} totFix={totFix} totInst={totInst} totInc={totInc} totPendRecv={totPendRecv} saldo={saldo} sumGoals={sumGoals} objsSaved={objsSaved} objsMonthly={objsMonthly} onGastoInv={openGastoInv} onRemanejo={() => setRemanejo(true)} />}
         {tab === 2 && <CompTab D={D} dispatch={dispatch} />}
         {tab === 3 && <HistTab D={D} dispatch={dispatch} onEditTx={openEditTx} selCat={histCat} setSelCat={setHistCat} />}

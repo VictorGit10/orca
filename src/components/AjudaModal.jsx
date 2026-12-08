@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { P } from '../palette.js';
-import { ISO, SCHEMA_VERSION } from '../utils.js';
+import { ISO, SCHEMA_VERSION, normalizarBackup } from '../utils.js';
 import { supabaseReady } from '../lib/supabase.js';
 
 export const REPO_URL = 'https://github.com/VictorGit10/orca';
@@ -59,19 +59,11 @@ export function AjudaModal({ D, dispatch, onClose }) {
     setErro('');
     try {
       const data = JSON.parse(await file.text());
-      // Validação mínima: precisa parecer um estado do Orça
-      if (
-        !Array.isArray(data.txs) || !Array.isArray(data.cats) ||
-        !Array.isArray(data.inc) || !Array.isArray(data.fix) ||
-        !Array.isArray(data.inst) || !Array.isArray(data.recv) ||
-        !data.lastMonth
-      ) {
-        setErro('Arquivo não parece um backup completo do Orça (faltam campos).');
-        return;
-      }
-      setConfirmImp(data);
-    } catch {
-      setErro('Não consegui ler o arquivo — ele precisa ser um JSON válido.');
+      setConfirmImp(normalizarBackup(data));
+    } catch (err) {
+      setErro(err instanceof SyntaxError
+        ? 'Não consegui ler o arquivo — ele precisa ser um JSON válido.'
+        : (err.message || 'O backup não parece um estado válido do Orça.'));
     }
   };
 

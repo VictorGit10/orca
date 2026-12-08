@@ -19,6 +19,80 @@ export const nowYM = () => {
   return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`;
 };
 
+const numeroDoBackup = v => {
+  const n = typeof v === 'string' ? Number(v.replace(',', '.')) : Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+const dataDoBackupValida = dt => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dt)) return false;
+  const [ano, mes, dia] = dt.split('-').map(Number);
+  const d = new Date(ano, mes - 1, dia);
+  return d.getFullYear() === ano && d.getMonth() === mes - 1 && d.getDate() === dia;
+};
+
+// Valida o mínimo para um backup virar estado do Orça. Metas ausentes ou
+// inválidas viram 0; valores numéricos viram Number; lançamentos inválidos
+// recusam o arquivo inteiro. Nunca importe um backup sem passar por aqui.
+export const normalizarBackup = data => {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('O backup precisa ser um objeto JSON.');
+  }
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(data.lastMonth || ''))) {
+    throw new Error('O backup não tem um lastMonth válido (YYYY-MM).');
+  }
+  if (!Array.isArray(data.cats) || !Array.isArray(data.txs)) {
+    throw new Error('O backup não tem as listas cats e txs.');
+  }
+
+  const cats = data.cats.map((c, i) => {
+    if (!c || c.id == null) throw new Error(`Categoria ${i + 1} sem id.`);
+    const goal = numeroDoBackup(c.goal);
+    return { ...c, goal: goal == null ? 0 : Math.max(0, goal) };
+  });
+  const ids = new Set();
+  cats.forEach(c => {
+    const id = String(c.id);
+    if (ids.has(id)) throw new Error(`Categoria duplicada: ${id}.`);
+    ids.add(id);
+  });
+
+  const txIds = new Set();
+  const txs = data.txs.map((t, i) => {
+    if (!t || t.id == null) throw new Error(`Lançamento ${i + 1} sem id.`);
+    if (txIds.has(String(t.id))) throw new Error(`Lançamento duplicado: ${t.id}.`);
+    txIds.add(String(t.id));
+    const dt = String(t.dt || '');
+    if (!dataDoBackupValida(dt)) throw new Error(`Lançamento ${i + 1} com data inválida.`);
+    const val = numeroDoBackup(t.val);
+    if (val == null || val <= 0) throw new Error(`Lançamento ${i + 1} com valor inválido.`);
+    const cat = numeroDoBackup(t.cat);
+    if (cat == null) throw new Error(`Lançamento ${i + 1} sem categoria válida.`);
+    return { ...t, dt, cat, val, reemb: t.reemb === true, extra: t.extra === true };
+  });
+
+  const numeroOuZero = v => numeroDoBackup(v) ?? 0;
+  return {
+    ...data,
+    lastMonth: String(data.lastMonth),
+    bal: numeroOuZero(data.bal),
+    res: numeroOuZero(data.res),
+    investGoal: numeroOuZero(data.investGoal),
+    investAcumulado: numeroOuZero(data.investAcumulado),
+    calc: data.calc && Array.isArray(data.calc.accts) && Array.isArray(data.calc.cards)
+      ? data.calc
+      : { accts: [], cards: [] },
+    cats,
+    txs,
+    inc: Array.isArray(data.inc) ? data.inc : [],
+    fix: Array.isArray(data.fix) ? data.fix : [],
+    inst: Array.isArray(data.inst) ? data.inst : [],
+    recv: Array.isArray(data.recv) ? data.recv : [],
+    hist: Array.isArray(data.hist) ? data.hist : [],
+    objs: Array.isArray(data.objs) ? data.objs : [],
+  };
+};
+
 export const calcSpent = (txs, cats, cm, ca) => {
   const a = {};
   cats.forEach(c => (a[c.id] = 0));
@@ -40,7 +114,7 @@ export const calcTotInc = inc => inc.reduce((s, e) => {
   return s + Math.max(0, e.val - (e.rcvd || 0));
 }, 0);
 
-export const calcSumGoals = cats => cats.reduce((s, c) => s + c.goal, 0);
+export const calcSumGoals = cats => (cats || []).reduce((s, c) => s + (Number(c.goal) || 0), 0);
 
 // Restante das metas do mês: o valor que o usuário alocou para as categorias
 // (soma das metas) menos o que já foi gasto nelas. É o número grande da Home.

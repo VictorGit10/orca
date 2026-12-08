@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   BRL, mLeft, calcSpent, calcTotFix, calcTotInst, calcTotInc, calcSumGoals, calcGoalsRemaining, calcSaldo,
-  calcTotPendRecv, calcMonthTotal, calcMonthRecurring, calcExtraTotal, calcUnalloc,
+  normalizarBackup, calcTotPendRecv, calcMonthTotal, calcMonthRecurring, calcExtraTotal, calcUnalloc,
   effectiveObjMonthly, calcInstMonth, monthsToGoal, quantile, buildSpendIndex, monthShareAtDay, catBaseline,
   ticketStats, unitsLeft, daysLeftInMonth, projectByPace, projectLinear, histFromSnaps,
   mergeHist, prevYM, pickBaseline, needsCatMigration,
@@ -115,6 +115,53 @@ describe('calcGoalsRemaining', () => {
     expect(calcGoalsRemaining([{ id: 1, goal: 0 }], { 1: 40 })).toBe(-40);
     expect(calcGoalsRemaining([], { 1: 50 })).toBe(0);
     expect(calcGoalsRemaining(null, null)).toBe(0);
+  });
+});
+
+describe('normalizarBackup', () => {
+  const base = () => ({
+    lastMonth: '2026-12',
+    bal: '100',
+    res: '0',
+    investGoal: '300',
+    investAcumulado: '50',
+    cats: [{ id: 1, goal: '100' }, { id: 2 }],
+    txs: [{ id: 't1', dt: '2026-12-01', cat: '1', val: '50,5' }],
+  });
+
+  it('normaliza metas, valores e campos numéricos', () => {
+    const b = normalizarBackup(base());
+    expect(b.cats[0].goal).toBe(100);
+    expect(b.cats[1].goal).toBe(0);
+    expect(b.txs[0].val).toBe(50.5);
+    expect(b.txs[0].cat).toBe(1);
+    expect(b.txs[0].reemb).toBe(false);
+    expect(b.txs[0].extra).toBe(false);
+    expect(b.bal).toBe(100);
+    expect(b.investGoal).toBe(300);
+    expect(b.investAcumulado).toBe(50);
+    expect(b.calc).toEqual({ accts: [], cards: [] });
+    expect(b.inc).toEqual([]);
+    expect(b.objs).toEqual([]);
+  });
+
+  it('recusa lançamento com valor ou data inválidos e categoria duplicada', () => {
+    const valor = base();
+    valor.txs[0].val = 'abc';
+    expect(() => normalizarBackup(valor)).toThrow(/valor inválido/);
+
+    const data = base();
+    data.txs[0].dt = '2026-02-31';
+    expect(() => normalizarBackup(data)).toThrow(/data inválida/);
+
+    const duplicada = base();
+    duplicada.cats.push({ id: 1, goal: 10 });
+    expect(() => normalizarBackup(duplicada)).toThrow(/duplicada/);
+  });
+
+  it('recusa lastMonth inválido e arquivo sem cats/txs', () => {
+    expect(() => normalizarBackup({ ...base(), lastMonth: '2026-13' })).toThrow(/lastMonth válido/);
+    expect(() => normalizarBackup({ ...base(), txs: null })).toThrow(/cats e txs/);
   });
 });
 
