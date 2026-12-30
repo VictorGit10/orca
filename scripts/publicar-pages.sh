@@ -13,7 +13,7 @@ publicar() { # $1 = BASE_PATH, $2 = pasta local, $3 = repositório
   local destino="$2"
   BASE_PATH="$1" npm run build >/dev/null
   [ -d "$destino/.git" ] || { mkdir -p "$destino"; git -C "$destino" init -q -b main; git -C "$destino" remote add origin "https://github.com/$3.git"; }
-  find "$destino" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+  find "$destino" -mindepth 1 -maxdepth 1 ! -name .git ! -name .github -exec rm -rf {} +
   cp -r "$RAIZ/dist/." "$destino/"
   touch "$destino/.nojekyll"
   git -C "$destino" add -A
