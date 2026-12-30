@@ -175,13 +175,22 @@ export const calcMonthRecurring = (txs, cm, ca) =>
     return s;
   }, 0);
 
+// Extraordinário que conta: fora das metas/médias, entra no caixa e no total de
+// extraordinários do mês. Reembolsável e saque de investimento ficam de fora
+// mesmo que um dado antigo tenha as duas flags ligadas.
+export const ehExtraordinario = t => !!t?.extra && t.cat !== -1 && !t.reemb;
+
+// Lista dos extraordinários de um mês 'YYYY-MM' (o mês inteiro, inclusive
+// lançamentos futuros do mesmo mês — mesma regra de calcMonthTotal/HistTab).
+export const extrasDoMes = (txs, ym) =>
+  (txs || []).filter(t => ehExtraordinario(t) && String(t.dt || '').slice(0, 7) === ym);
+
 // Extraordinários do mês: saem do caixa, mas não das metas/médias.
-export const calcExtraTotal = (txs, cm, ca) =>
-  txs.reduce((s, t) => {
-    if (!t.extra || t.cat === -1 || t.reemb) return s;
-    const d = new Date(t.dt + 'T12:00:00');
-    return d.getMonth() === cm && d.getFullYear() === ca ? s + t.val : s;
-  }, 0);
+// cm é 0-based, como nas demais funções de gasto (maio = 4).
+export const calcExtraTotal = (txs, cm, ca) => {
+  const ym = `${ca}-${String(cm + 1).padStart(2, '0')}`;
+  return extrasDoMes(txs, ym).reduce((s, t) => s + (Number(t.val) || 0), 0);
+};
 
 // Parcela efetivamente devida no mês (estoque de inst vs. fluxo mensal).
 export const calcInstMonth = (inst, ym) =>

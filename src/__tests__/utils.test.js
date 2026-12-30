@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   BRL, mLeft, calcSpent, calcTotFix, calcTotInst, calcTotInc, calcSumGoals, calcGoalsRemaining, calcSaldo,
-  normalizarBackup, calcTotPendRecv, calcMonthTotal, calcMonthRecurring, calcExtraTotal, calcUnalloc,
+  normalizarBackup, calcTotPendRecv, calcMonthTotal, calcMonthRecurring, calcExtraTotal, ehExtraordinario, extrasDoMes, calcUnalloc,
   effectiveObjMonthly, calcInstMonth, monthsToGoal, quantile, buildSpendIndex, monthShareAtDay, catBaseline,
   ticketStats, unitsLeft, daysLeftInMonth, projectByPace, projectLinear, histFromSnaps,
   mergeHist, prevYM, pickBaseline, needsCatMigration,
@@ -514,6 +514,46 @@ describe('extraordinário e visões de gasto', () => {
   it('calcExtraTotal soma só extraordinários do mês', () => {
     expect(calcExtraTotal(sampleTxs, 4, 2026)).toBe(20);
     expect(calcExtraTotal(sampleTxs, 5, 2026)).toBe(0);
+  });
+
+  it('ehExtraordinario exclui reembolsável, investimento e flag falsa', () => {
+    expect(ehExtraordinario({ id: 'a', dt: '2026-05-01', cat: 1, val: 20, extra: true })).toBe(true);
+    expect(ehExtraordinario({ id: 'b', dt: '2026-05-01', cat: 1, val: 20, extra: true, reemb: true })).toBe(false);
+    expect(ehExtraordinario({ id: 'c', dt: '2026-05-01', cat: -1, val: 20, extra: true })).toBe(false);
+    expect(ehExtraordinario({ id: 'd', dt: '2026-05-01', cat: 1, val: 20, extra: false })).toBe(false);
+    expect(ehExtraordinario({ id: 'e', dt: '2026-05-01', cat: 1, val: 20 })).toBe(false);
+  });
+
+  it('extrasDoMes lista os mesmos itens que calcExtraTotal soma', () => {
+    const lista = extrasDoMes(sampleTxs, '2026-05');
+    expect(lista.map(t => t.id)).toEqual(['t2']);
+    expect(lista.reduce((s, t) => s + t.val, 0)).toBe(calcExtraTotal(sampleTxs, 4, 2026));
+  });
+
+  it('extrasDoMes tolera lista ausente e lançamento sem data', () => {
+    expect(extrasDoMes(undefined, '2026-05')).toEqual([]);
+    expect(extrasDoMes([{ id: 'x', cat: 1, val: 10, extra: true }], '2026-05')).toEqual([]);
+  });
+
+  it('lançamento legado com reemb e extra ligados não conta como extraordinário', () => {
+    const txs = [{ id: 'x', dt: '2026-05-10', cat: 1, val: 99, reemb: true, extra: true }];
+    expect(extrasDoMes(txs, '2026-05')).toEqual([]);
+    expect(calcExtraTotal(txs, 4, 2026)).toBe(0);
+    expect(calcMonthTotal(txs, 4, 2026)).toBe(0);
+    expect(calcMonthRecurring(txs, 4, 2026)).toBe(0);
+  });
+
+  it('calcExtraTotal coage valor em string e fecha em janeiro e dezembro', () => {
+    const txs = [
+      { id: 'j', dt: '2026-01-10', cat: 1, val: '50', extra: true },
+      { id: 'd', dt: '2026-12-31', cat: 1, val: 70, extra: true },
+    ];
+    expect(calcExtraTotal(txs, 0, 2026)).toBe(50);
+    expect(calcExtraTotal(txs, 11, 2026)).toBe(70);
+  });
+
+  it('gasto do mês = recorrente + extraordinário, sem contar reembolso nem investimento', () => {
+    expect(calcMonthTotal(sampleTxs, 4, 2026)).toBe(calcMonthRecurring(sampleTxs, 4, 2026) + calcExtraTotal(sampleTxs, 4, 2026));
   });
 });
 

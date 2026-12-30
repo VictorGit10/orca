@@ -44,7 +44,8 @@ export default function App() {
   };
 
   const openEditTx = (t) => {
-    setForm({ cat: t.cat, val: String(t.val), note: t.note || '', dt: t.dt, reemb: t.reemb || false, extra: t.extra || false });
+    // Dado legado com reemb e extra ligados: reembolsável tem precedência.
+    setForm({ cat: t.cat, val: String(t.val), note: t.note || '', dt: t.dt, reemb: t.reemb || false, extra: t.reemb ? false : !!t.extra });
     setEditingTxId(t.id);
     setModal(true);
   };

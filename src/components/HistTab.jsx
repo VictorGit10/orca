@@ -1,7 +1,9 @@
 import { useState, useMemo } from 'react';
 import { P } from '../palette.js';
-import { BRL, fmtDate, nowYM } from '../utils.js';
+import { BRL, fmtDate, nowYM, ehExtraordinario, extrasDoMes } from '../utils.js';
 import { Row, Box, EmptyState } from './atoms.jsx';
+
+const FILTRO_EXTRA = -2;
 
 function dayLabel(dt) {
   const today = new Date(); today.setHours(12);
@@ -20,7 +22,12 @@ export function HistTab({ D, dispatch, onEditTx, selCat, setSelCat }) {
 
   const [selMon, setSelMon] = useState(nowYM());
 
-  const filtered = useMemo(() => D.txs.filter(t => t.dt.startsWith(selMon) && (selCat === 0 || t.cat === selCat)).sort((a, b) => b.dt.localeCompare(a.dt) || String(b.id).localeCompare(String(a.id))), [D.txs, selMon, selCat]);
+  const extrasMes = useMemo(() => extrasDoMes(D.txs, selMon), [D.txs, selMon]);
+  const totalExtras = useMemo(() => extrasMes.reduce((s, t) => s + (Number(t.val) || 0), 0), [extrasMes]);
+
+  const filtered = useMemo(() => D.txs.filter(t => t.dt.startsWith(selMon) && (
+    selCat === 0 || (selCat === FILTRO_EXTRA ? ehExtraordinario(t) : t.cat === selCat)
+  )).sort((a, b) => b.dt.localeCompare(a.dt) || String(b.id).localeCompare(String(a.id))), [D.txs, selMon, selCat]);
   const catMap = Object.fromEntries(D.cats.map(c => [c.id, c]));
 
   const groups = useMemo(() => {
@@ -39,9 +46,18 @@ export function HistTab({ D, dispatch, onEditTx, selCat, setSelCat }) {
     </div>
     <div style={{ overflowX: 'auto', display: 'flex', gap: 10, paddingBottom: 4, width: '100%', minWidth: 0, scrollbarWidth: 'none' }}>
       <button onClick={() => setSelCat(0)} style={{ flexShrink: 0, border: `1px solid ${P.bd2}`, borderRadius: 20, background: selCat === 0 ? P.card2 : 'transparent', color: P.dim, padding: '6px 16px', cursor: 'pointer', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', transition: 'all .2s' }}>Tudo</button>
+      <button onClick={() => setSelCat(FILTRO_EXTRA)} aria-pressed={selCat === FILTRO_EXTRA} style={{ flexShrink: 0, border: `1px solid ${P.inv}40`, borderRadius: 20, background: selCat === FILTRO_EXTRA ? `${P.inv}10` : 'transparent', color: P.dim, padding: '6px 16px', cursor: 'pointer', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', transition: 'all .2s', display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 6, height: 6, borderRadius: '50%', background: P.inv }} />Extraordinários</button>
       <button onClick={() => setSelCat(-1)} style={{ flexShrink: 0, border: `1px solid ${P.inv}40`, borderRadius: 20, background: selCat === -1 ? `${P.inv}10` : 'transparent', color: P.dim, padding: '6px 16px', cursor: 'pointer', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', transition: 'all .2s', display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 6, height: 6, borderRadius: '50%', background: P.inv }} />Investim.</button>
       {D.cats.map(c => <button key={c.id} onClick={() => setSelCat(c.id)} style={{ flexShrink: 0, border: `1px solid ${c.hue}40`, borderRadius: 20, background: selCat === c.id ? `${c.hue}10` : 'transparent', color: P.dim, padding: '6px 16px', cursor: 'pointer', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', transition: 'all .2s', display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 6, height: 6, borderRadius: '50%', background: c.hue }} />{c.name}</button>)}
     </div>
+
+    {extrasMes.length > 0 && (
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '4px 8px', background: `${P.inv}0d`, border: `1px solid ${P.inv}25`, borderRadius: 12, padding: '10px 14px', fontSize: 12.5, color: P.text }}>
+        <span style={{ fontWeight: 700 }}>Extraordinários no mês:</span>
+        <strong style={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{BRL(totalExtras)}</strong>
+        <span style={{ color: P.dim }}>· {extrasMes.length} {extrasMes.length === 1 ? 'lançamento' : 'lançamentos'}</span>
+      </div>
+    )}
 
     {filtered.length === 0 ? <EmptyState icon="🔍" text="Nenhuma transação neste período" /> : (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
@@ -64,7 +80,7 @@ export function HistTab({ D, dispatch, onEditTx, selCat, setSelCat }) {
                         {t.reemb && (
                           <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', padding: '2px 7px', borderRadius: 6, background: `${P.ab}15`, color: P.ab }}>Reembolsável</span>
                         )}
-                        {t.extra && (
+                        {ehExtraordinario(t) && (
                           <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', padding: '2px 7px', borderRadius: 6, background: `${P.inv}15`, color: P.inv }}>Extraordinário</span>
                         )}
                       </div>

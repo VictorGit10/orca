@@ -51,7 +51,9 @@ bal + entradas do mês + ressarcimentos pendentes
 
 A dedução é `investAcumulado` (o pote acumulado), não `investGoal` (a meta do
 mês). O rollover soma `investGoal` ao pote. Ressarcimentos só entram a partir do
-mês seguinte ao cadastro; no rollover, os recebidos são removidos.
+mês seguinte ao cadastro; no rollover, os recebidos são removidos. `bal` é o
+total em todas as contas, inclusive a reserva; `res` é uma marcação dentro desse
+total e por isso é subtraído. A reserva não é conta fora do saldo.
 
 **Home — Restante do Mês**
 
@@ -74,6 +76,11 @@ e não bateu com a soma das categorias.
   reembolsáveis nem investimento.
 - `calcUnalloc` — `saldo − metas − investGoal − objsMonthly`; é o "disponível
   para alocar", não o número da Home.
+- `ehExtraordinario` / `extrasDoMes` — regra única do extraordinário que conta
+  (`extra && cat !== -1 && !reemb`), usada por `calcExtraTotal`, pelo total e
+  pelo filtro "Extraordinários" do Histórico. No GastoModal, reembolsável e
+  extraordinário são excludentes; com extraordinário ligado a observação vira
+  "O que foi?".
 
 ## Event sourcing e sincronização
 
